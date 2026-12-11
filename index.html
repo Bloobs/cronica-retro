@@ -1,0 +1,3090 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Sin conexión a Internet - Crónica Retro (1981–2020)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Inter:wght@400;500;600&display=swap');
+
+        :root {
+            --chrome-bg: #f7f7f7;
+            --chrome-ink: #535353;
+            --chrome-text: #202124;
+            --chrome-subtext: #5f6368;
+            --zx-bg: #d4d4d4;
+            --zx-ink: #111111;
+        }
+
+        body {
+            background-color: var(--chrome-bg);
+            color: var(--chrome-text);
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            overflow-x: hidden;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        .pixel-font {
+            font-family: 'Press Start 2P', monospace;
+        }
+
+        #dinoCanvas {
+            display: block;
+            width: 100%;
+            height: auto;
+            image-rendering: pixelated;
+            image-rendering: crisp-edges;
+        }
+
+        /* Estilos del simulador ZX81 incrustado */
+        .crt-casing {
+            background: linear-gradient(145deg, #2c2c30, #18181b);
+            box-shadow: 
+                0 18px 40px rgba(0, 0, 0, 0.35),
+                inset 0 2px 4px rgba(255, 255, 255, 0.15),
+                inset 0 -4px 10px rgba(0, 0, 0, 0.7);
+            border: 3px solid #3a3a40;
+        }
+
+        .crt-screen-wrapper {
+            position: relative;
+            background-color: var(--zx-bg);
+            border-radius: 14px;
+            overflow: hidden;
+            box-shadow: inset 0 0 28px rgba(0, 0, 0, 0.42);
+        }
+
+        .crt-overlay {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            background: 
+                linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.08) 50%),
+                radial-gradient(circle at center, transparent 62%, rgba(0, 0, 0, 0.25) 100%);
+            background-size: 100% 3px, 100% 100%;
+            z-index: 10;
+        }
+
+        #zxCanvas {
+            display: block;
+            width: 100%;
+            height: auto;
+            aspect-ratio: 4 / 3;
+            image-rendering: pixelated;
+            image-rendering: crisp-edges;
+        }
+
+        #specCanvas {
+            display: block;
+            width: 100%;
+            height: auto;
+            aspect-ratio: 4 / 3;
+            image-rendering: pixelated;
+            image-rendering: crisp-edges;
+        }
+
+        .zx-membrane-key {
+            background: #1a1a1c;
+            border: 2px solid #f2f2f2;
+            color: #ffffff;
+            font-family: 'Press Start 2P', monospace;
+            transition: transform 0.06s ease, background-color 0.06s ease;
+            box-shadow: 0 3px 0 #09090a;
+        }
+
+        .zx-membrane-key:active, .zx-membrane-key.pressed {
+            transform: translateY(2px);
+            background: #38383d;
+            box-shadow: 0 1px 0 #09090a;
+        }
+
+        @keyframes slideUpFade {
+            from {
+                opacity: 0;
+                transform: translateY(18px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .animate-panel {
+            animation: slideUpFade 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center py-6 px-4 sm:px-6">
+
+    <!-- Contenedor Principal estilo página "Sin conexión" de Chrome -->
+    <main class="w-full max-w-3xl flex flex-col items-center">
+
+        <!-- Escenario del Runner Pixel Art -->
+        <section class="w-full relative mb-4">
+            <!-- Barra superior de progreso de hitos -->
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-2 text-xs text-[#5f6368]">
+                <div class="flex items-center gap-2">
+                    <span class="inline-block w-2 h-2 rounded-full bg-[#535353]"></span>
+                    <span class="font-medium">LÍNEA TEMPORAL: <strong id="hudMilestoneCount" class="text-[#202124]">0 / 10</strong></span>
+                </div>
+                <div id="timelinePills" class="flex flex-wrap gap-1"></div>
+            </div>
+
+            <!-- Canvas del Juego Runner Pixel Art -->
+            <div id="runnerContainer" class="w-full cursor-pointer touch-manipulation">
+                <canvas id="dinoCanvas"></canvas>
+            </div>
+        </section>
+
+        <!-- Mensaje clásico estilo Chrome "Sin conexión a Internet" (visible mientras corres) -->
+        <section id="offlineMessageSection" class="w-full max-w-xl mt-2 px-2 text-left transition-opacity">
+            <h1 class="text-xl sm:text-2xl font-medium text-[#202124] mb-3">No hay conexión a Internet</h1>
+            <p class="text-sm text-[#5f6368] mb-2">Prueba a:</p>
+            <ul class="list-disc list-inside text-sm text-[#5f6368] space-y-1 mb-4">
+                <li>Comprobar los cables de red, el módem y el router</li>
+                <li>Volver a conectarte a una red Wi-Fi</li>
+                <li>Saltar (o chocar) con cada año para descubrir qué ocurrió</li>
+            </ul>
+            <div class="text-xs text-[#5f6368] font-mono">ERR_INTERNET_DISCONNECTED</div>
+        </section>
+
+        <!-- Panel Inferior Dinámico de Recuerdos / Hitos -->
+        <section id="milestonePanel" class="w-full mt-2 hidden animate-panel">
+            <!-- Cabecera del Hito con botón "Seguir Corriendo" -->
+            <div class="bg-white border border-zinc-300 rounded-t-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-xs">
+                <div class="flex items-center gap-3">
+                    <span id="milestoneYearBadge" class="pixel-font text-xs sm:text-sm bg-[#535353] text-white px-2.5 py-1.5 rounded">
+                        1981
+                    </span>
+                    <div>
+                        <h2 id="milestoneTitle" class="text-sm sm:text-base font-semibold text-[#202124]">
+                            Sinclair ZX81 — Esquí Cenital en BASIC
+                        </h2>
+                        <p id="milestoneSubtitle" class="text-xs text-[#5f6368]">
+                            Hito alcanzado • Juega o pulsa "Seguir corriendo" para avanzar
+                        </p>
+                    </div>
+                </div>
+
+                <button id="btnContinueRun" type="button"
+                    class="px-4 py-2 bg-[#202124] hover:bg-black text-white text-xs sm:text-sm font-medium rounded-lg flex items-center gap-2 cursor-pointer shadow-xs transition">
+                    <span>SEGUIR CORRIENDO</span>
+                    <span>▶</span>
+                </button>
+            </div>
+
+            <!-- Cuerpo del Hito: 1981 (Simulador ZX81 con el juego de la H) -->
+            <div id="content1981" class="bg-zinc-900 border-x border-b border-zinc-300 rounded-b-xl p-4 sm:p-6 text-zinc-200 hidden">
+                <div class="max-w-xl mx-auto flex flex-col items-center">
+                    <div class="w-full flex flex-wrap items-center justify-between gap-2 mb-3">
+                        <div class="flex items-center gap-2">
+                            <span class="pixel-font text-xs sm:text-sm text-white">sinclair</span>
+                            <span class="pixel-font text-xs sm:text-sm text-red-500">ZX81</span>
+                            <span class="text-[11px] bg-zinc-800 text-zinc-300 px-2 py-0.5 rounded border border-zinc-700">
+                                1K RAM • 32×24
+                            </span>
+                        </div>
+
+                        <div class="flex items-center gap-2">
+                            <button id="btnZxSound" type="button"
+                                class="px-2.5 py-1 rounded bg-zinc-800 hover:bg-zinc-700 border border-zinc-600 text-xs flex items-center gap-1 cursor-pointer">
+                                <span id="zxSoundIcon">🔊</span>
+                                <span>SONIDO</span>
+                            </button>
+                            <button id="btnZxBasic" type="button"
+                                class="px-2.5 py-1 rounded bg-zinc-200 hover:bg-white text-zinc-950 font-semibold text-xs flex items-center gap-1 cursor-pointer">
+                                <span>📜</span>
+                                <span>VER BASIC</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="crt-casing w-full p-2.5 sm:p-4 rounded-2xl">
+                        <div class="crt-screen-wrapper w-full">
+                            <canvas id="zxCanvas"></canvas>
+                            <div class="crt-overlay"></div>
+                        </div>
+                        <div class="flex items-center justify-between mt-2.5 px-1 text-zinc-400 text-[11px]">
+                            <div class="flex items-center gap-1.5">
+                                <span class="inline-block w-2 h-2 rounded-full bg-red-600 shadow-[0_0_6px_#dc2626]"></span>
+                                <span>UHF CH 36 • B/N</span>
+                            </div>
+                            <span>TECLAS: <strong class="text-zinc-200">← / →</strong> o <strong class="text-zinc-200">5 / 8</strong></span>
+                        </div>
+                    </div>
+
+                    <div class="w-full mt-3 grid grid-cols-3 gap-2.5">
+                        <button id="btnZxLeft" type="button"
+                            class="zx-membrane-key py-3 px-2 rounded-lg flex flex-col items-center justify-center cursor-pointer touch-manipulation">
+                            <span class="text-xs sm:text-sm mb-0.5">◄ IZQ</span>
+                            <span class="text-[9px] text-zinc-400">[5] / [←]</span>
+                        </button>
+
+                        <button id="btnZxRun" type="button"
+                            class="zx-membrane-key py-3 px-2 rounded-lg flex flex-col items-center justify-center cursor-pointer touch-manipulation border-red-400">
+                            <span class="text-xs sm:text-sm text-red-400 mb-0.5">RUN</span>
+                            <span class="text-[9px] text-zinc-400">[R] / [ENTER]</span>
+                        </button>
+
+                        <button id="btnZxRight" type="button"
+                            class="zx-membrane-key py-3 px-2 rounded-lg flex flex-col items-center justify-center cursor-pointer touch-manipulation">
+                            <span class="text-xs sm:text-sm mb-0.5">DER ►</span>
+                            <span class="text-[9px] text-zinc-400">[8] / [→]</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Cuerpo del Hito: 1985 (Simulador ZX Spectrum - Carga de Cinta + "Snoppy") -->
+            <div id="content1985" class="bg-zinc-900 border-x border-b border-zinc-300 rounded-b-xl p-4 sm:p-6 text-zinc-200 hidden">
+                <div class="max-w-xl mx-auto flex flex-col items-center">
+                    <div class="w-full flex flex-wrap items-center justify-between gap-2 mb-3">
+                        <div class="flex items-center gap-2">
+                            <span class="pixel-font text-xs sm:text-sm text-white">ZX Spectrum</span>
+                            <span class="inline-flex h-3 w-8 overflow-hidden rounded-xs skew-x-[-18deg]">
+                                <span class="w-1/4 bg-[#D70000]"></span>
+                                <span class="w-1/4 bg-[#D7D700]"></span>
+                                <span class="w-1/4 bg-[#00D700]"></span>
+                                <span class="w-1/4 bg-[#00D7D7]"></span>
+                            </span>
+                            <span class="text-[11px] bg-zinc-800 text-zinc-300 px-2 py-0.5 rounded border border-zinc-700">
+                                48K • SNOPPY (1985)
+                            </span>
+                        </div>
+
+                        <div class="flex items-center gap-2">
+                            <button id="btnSpecSound" type="button"
+                                class="px-2.5 py-1 rounded bg-zinc-800 hover:bg-zinc-700 border border-zinc-600 text-xs flex items-center gap-1 cursor-pointer">
+                                <span id="specSoundIcon">🔊</span>
+                                <span>SONIDO</span>
+                            </button>
+                            <button id="btnSpecReload" type="button"
+                                class="px-2.5 py-1 rounded bg-zinc-200 hover:bg-white text-zinc-950 font-semibold text-xs flex items-center gap-1 cursor-pointer">
+                                <span>📼</span>
+                                <span>RECARGAR CINTA</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="crt-casing w-full p-2.5 sm:p-4 rounded-2xl">
+                        <div class="crt-screen-wrapper w-full bg-black">
+                            <canvas id="specCanvas"></canvas>
+                            <div class="crt-overlay"></div>
+                        </div>
+                        <div class="flex items-center justify-between mt-2.5 px-1 text-zinc-400 text-[11px]">
+                            <div class="flex items-center gap-1.5">
+                                <span class="inline-block w-2 h-2 rounded-full bg-emerald-500 shadow-[0_0_6px_#10b981]"></span>
+                                <span>LOAD "" • 256×192</span>
+                            </div>
+                            <span>MOVER: <strong class="text-zinc-200">↑ / ↓</strong> • DISPARAR: <strong class="text-zinc-200">ESPACIO</strong></span>
+                        </div>
+                    </div>
+
+                    <div class="w-full mt-3 grid grid-cols-3 gap-2.5">
+                        <button id="btnSpecUp" type="button"
+                            class="zx-membrane-key py-3 px-2 rounded-lg flex flex-col items-center justify-center cursor-pointer touch-manipulation">
+                            <span class="text-xs sm:text-sm mb-0.5">▲ SUBIR</span>
+                            <span class="text-[9px] text-zinc-400">[↑] / [Q]</span>
+                        </button>
+
+                        <button id="btnSpecFire" type="button"
+                            class="zx-membrane-key py-3 px-2 rounded-lg flex flex-col items-center justify-center cursor-pointer touch-manipulation border-cyan-400">
+                            <span class="text-xs sm:text-sm text-cyan-300 mb-0.5">☁ DISPARO</span>
+                            <span class="text-[9px] text-zinc-400">[ESPACIO]</span>
+                        </button>
+
+                        <button id="btnSpecDown" type="button"
+                            class="zx-membrane-key py-3 px-2 rounded-lg flex flex-col items-center justify-center cursor-pointer touch-manipulation">
+                            <span class="text-xs sm:text-sm mb-0.5">▼ BAJAR</span>
+                            <span class="text-[9px] text-zinc-400">[↓] / [A]</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Cuerpo del Hito: 1987 ("Ingeniero Informático" - Reproductor de Vídeo Local) -->
+            <div id="content1987" class="bg-zinc-950 border-x border-b border-zinc-300 rounded-b-xl p-4 sm:p-6 text-zinc-200 hidden">
+                <div class="max-w-xl mx-auto">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                        <div class="flex items-center gap-2">
+                            <span class="inline-block w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                            <h3 class="pixel-font text-xs sm:text-sm text-white tracking-tight">
+                                Ingeniero Informático
+                            </h3>
+                            <span class="text-[11px] bg-zinc-800 text-emerald-300 px-2 py-0.5 rounded border border-zinc-700 font-mono">
+                                ARCHIVO VHS • 1987
+                            </span>
+                        </div>
+
+                        <button id="btnSelectVideo1987" type="button"
+                            class="px-3 py-1.5 rounded bg-zinc-200 hover:bg-white text-zinc-950 font-semibold text-xs flex items-center gap-1.5 cursor-pointer transition">
+                            <span>📂</span>
+                            <span>SELECCIONAR VÍDEO</span>
+                        </button>
+                        <input id="inputVideo1987" type="file" accept="video/*" class="hidden">
+                    </div>
+
+                    <div class="crt-casing w-full p-2.5 sm:p-3.5 rounded-2xl">
+                        <div class="relative bg-black rounded-xl overflow-hidden aspect-video flex items-center justify-center border border-zinc-800">
+                            <video id="video1987Player"
+                                class="w-full h-full object-contain"
+                                src="./Saludo_1987.mp4"
+                                autoplay
+                                playsinline
+                                controls>
+                            </video>
+
+                            <div id="video1987EmptyState" class="hidden absolute inset-0 flex flex-col items-center justify-center p-4 text-center bg-zinc-900/95">
+                                <div class="pixel-font text-xs text-emerald-400 mb-2">VÍDEO NO ENCONTRADO EN RUTA</div>
+                                <p class="text-xs text-zinc-300 max-w-sm mb-3 leading-relaxed">
+                                    Coloca el archivo <code class="text-emerald-300 bg-zinc-800 px-1.5 py-0.5 rounded">Saludo_1987.mp4</code> en la misma carpeta o selecciona el vídeo manualmente.
+                                </p>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center justify-between mt-2.5 px-1 text-zinc-400 text-[11px]">
+                            <div class="flex items-center gap-2">
+                                <span class="text-emerald-400 font-mono">ARCHIVO:</span>
+                                <span id="video1987FileName" class="font-mono text-zinc-200 truncate max-w-[200px] sm:max-w-xs">./Saludo_1987.mp4</span>
+                            </div>
+                            <button id="btnToggleMute1987" type="button" class="text-zinc-300 hover:text-white underline cursor-pointer">
+                                🔊 Silenciar / Activar audio
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Cuerpo del Hito: 2009 ("Xcode iOS" - Galería rotatoria cada 2s + Visor Ventas 3dBloobs) -->
+            <div id="content2009" class="bg-zinc-950 border-x border-b border-zinc-300 rounded-b-xl p-4 sm:p-6 text-zinc-200 hidden">
+                <div class="max-w-3xl mx-auto">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                        <div class="flex items-center gap-2">
+                            <span class="inline-block w-2.5 h-2.5 rounded-full bg-sky-400 animate-pulse"></span>
+                            <h3 class="pixel-font text-xs sm:text-sm text-white tracking-tight">
+                                Xcode iOS
+                            </h3>
+                            <span class="text-[11px] bg-zinc-800 text-sky-300 px-2 py-0.5 rounded border border-zinc-700 font-mono">
+                                iOS / iPad • 2009
+                            </span>
+                        </div>
+
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span id="ios2009Counter" class="text-[11px] font-mono text-zinc-400">
+                                1 / 6 • 2s
+                            </span>
+                        </div>
+                    </div>
+
+                    <div class="crt-casing w-full p-2.5 sm:p-3.5 rounded-2xl">
+                        <!-- Vista 1: Galería de capturas iPad -->
+                        <div id="ios2009GalleryView" class="relative bg-zinc-900 rounded-xl overflow-hidden aspect-video flex items-center justify-center border border-zinc-800">
+                            <img id="ios2009Img"
+                                src="./bloobsiPad1.png"
+                                alt="Bloobs Xcode iOS (2009)"
+                                class="w-full h-full object-contain"
+                                onerror="this.onerror=null; this.src='https://placehold.co/640x360/18181b/38bdf8?text=bloobsiPad1.png';">
+                        </div>
+
+                        <div class="flex flex-wrap items-center justify-between gap-2 mt-2.5 px-1 text-zinc-400 text-[11px]">
+                            <div class="flex items-center gap-1.5">
+                                <span id="ios2009SourceTag" class="text-sky-400 font-mono">CAPTURA:</span>
+                                <span id="ios2009FileLabel" class="font-mono text-zinc-200">./bloobsiPad1.png</span>
+                            </div>
+                            <div class="flex items-center gap-3">
+                                <button id="btnIos2009Toggle" type="button" class="text-zinc-300 hover:text-white underline cursor-pointer">
+                                    ⏸ Pausar
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Cuerpo del Hito: 1994 ("BitaBit" - Reproductor con Selector de Vídeos) -->
+            <div id="content1995" class="bg-zinc-950 border-x border-b border-zinc-300 rounded-b-xl p-4 sm:p-6 text-zinc-200 hidden">
+                <div class="max-w-xl mx-auto">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                        <div class="flex items-center gap-2">
+                            <span class="inline-block w-2.5 h-2.5 rounded-full bg-cyan-400 animate-pulse"></span>
+                            <h3 class="pixel-font text-xs sm:text-sm text-white tracking-tight">
+                                BitaBit
+                            </h3>
+                            <span class="text-[11px] bg-zinc-800 text-cyan-300 px-2 py-0.5 rounded border border-zinc-700 font-mono">
+                                CD-ROM / TV • 1994
+                            </span>
+                        </div>
+                        <span id="bitabitTrackCounter" class="text-[11px] font-mono text-zinc-400">
+                            CLIP 1 / 4
+                        </span>
+                    </div>
+
+                    <!-- Selector de clips de BitaBit -->
+                    <div id="bitabitPlaylist" class="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-3"></div>
+
+                    <!-- Reproductor de vídeo -->
+                    <div class="crt-casing w-full p-2.5 sm:p-3.5 rounded-2xl">
+                        <div class="relative bg-black rounded-xl overflow-hidden aspect-video flex items-center justify-center border border-zinc-800">
+                            <video id="video1995Player"
+                                class="w-full h-full object-contain"
+                                src="./Intro_BitaBit.mp4"
+                                autoplay
+                                playsinline
+                                controls>
+                            </video>
+                        </div>
+
+                        <div class="flex flex-wrap items-center justify-between gap-2 mt-2.5 px-1 text-zinc-400 text-[11px]">
+                            <div class="flex items-center gap-2">
+                                <span class="text-cyan-400 font-mono">VÍDEO:</span>
+                                <span id="video1995FileName" class="font-mono text-zinc-200 truncate max-w-[180px] sm:max-w-xs">./Intro_BitaBit.mp4</span>
+                            </div>
+                            <div class="flex items-center gap-3">
+                                <button id="btnToggleMute1995" type="button" class="text-zinc-300 hover:text-white underline cursor-pointer">
+                                    🔊 Audio
+                                </button>
+                                <button id="btnNextBitabit" type="button" class="text-cyan-300 hover:text-cyan-200 font-semibold cursor-pointer">
+                                    Siguiente ⏭
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Cuerpo del Hito: 1995B ("Game40" - Galería 1s + Opción YouTube + Imagen lateral fija game40_20.jpg) -->
+            <div id="content1995_game40" class="bg-zinc-950 border-x border-b border-zinc-300 rounded-b-xl p-4 sm:p-6 text-zinc-200 hidden">
+                <div class="max-w-2xl mx-auto">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                        <div class="flex items-center gap-2">
+                            <span class="inline-block w-2.5 h-2.5 rounded-full bg-rose-400 animate-pulse"></span>
+                            <h3 class="pixel-font text-xs sm:text-sm text-white tracking-tight">
+                                Game40
+                            </h3>
+                            <span class="text-[11px] bg-zinc-800 text-rose-300 px-2 py-0.5 rounded border border-zinc-700 font-mono">
+                                40 PRINCIPALES • 1995
+                            </span>
+                        </div>
+
+                        <div class="flex items-center gap-2">
+                            <button id="btnGame40ModeGallery" type="button"
+                                class="px-2.5 py-1 rounded bg-rose-500 text-zinc-950 font-semibold text-xs cursor-pointer transition">
+                                🖼️ GALERÍA (1S)
+                            </button>
+                            <button id="btnGame40ModeYoutube" type="button"
+                                class="px-2.5 py-1 rounded bg-zinc-800 hover:bg-zinc-700 border border-zinc-600 text-zinc-200 text-xs font-medium cursor-pointer transition">
+                                ▶ YOUTUBE
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-stretch">
+                        <!-- Reproductor / Galería rotatoria cada 1 segundo o opción YouTube -->
+                        <div class="md:col-span-8 crt-casing p-2.5 sm:p-3.5 rounded-2xl flex flex-col justify-between">
+                            <div id="game40GalleryView" class="relative bg-black rounded-xl overflow-hidden aspect-video flex items-center justify-center border border-zinc-800">
+                                <img id="game40SlideImg"
+                                    src="./game401.jpg"
+                                    alt="Game40 (1995)"
+                                    class="w-full h-full object-contain"
+                                    onerror="this.onerror=null; this.src='https://placehold.co/480x270/18181b/fb7185?text=Game40+1995';">
+                                <span id="game40SlideBadge" class="absolute bottom-2 right-2 px-2 py-0.5 rounded bg-black/75 text-rose-300 font-mono text-[10px] border border-zinc-700">
+                                    1 / 3 • 1s
+                                </span>
+                            </div>
+
+                            <div id="game40YoutubeView" class="relative bg-black rounded-xl overflow-hidden aspect-video flex flex-col items-center justify-center p-4 text-center border border-zinc-800 hidden">
+                                <div class="pixel-font text-xs text-rose-400 mb-2">YOUTUBE • GAME40 (1995)</div>
+                                <p class="text-xs text-zinc-300 max-w-sm mb-3 leading-relaxed">
+                                    Reproduce el clip en YouTube desde el inicio (0:00) o ábrelo en una pestaña nueva si el reproductor embebido está restringido:
+                                </p>
+                                <div class="flex flex-wrap items-center justify-center gap-2">
+                                    <button id="btnLoadGame40Embed" type="button"
+                                        class="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 border border-zinc-600 text-white text-xs font-medium cursor-pointer transition">
+                                        CARGAR AQUÍ
+                                    </button>
+                                    <a href="https://www.youtube.com/watch?v=E5iwx1-ZKgA&t=0s"
+                                       target="_blank"
+                                       rel="noopener noreferrer"
+                                       class="px-3.5 py-1.5 rounded-lg bg-rose-500 hover:bg-rose-400 text-zinc-950 font-semibold text-xs flex items-center gap-1 transition">
+                                        <span>VER EN YOUTUBE</span>
+                                        <span>↗</span>
+                                    </a>
+                                </div>
+                                <iframe id="game40YoutubeIframe"
+                                    class="w-full h-full hidden"
+                                    src=""
+                                    title="Game40 YouTube"
+                                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                                    allowfullscreen>
+                                </iframe>
+                            </div>
+
+                            <div class="flex items-center justify-between mt-2.5 px-1 text-zinc-400 text-[11px]">
+                                <span id="game40FileLabel" class="font-mono text-zinc-300 truncate">./game401.jpg</span>
+                                <a href="https://www.youtube.com/watch?v=E5iwx1-ZKgA&t=0s"
+                                   target="_blank"
+                                   rel="noopener noreferrer"
+                                   class="text-rose-400 hover:text-rose-300 underline font-mono">
+                                    YouTube ↗
+                                </a>
+                            </div>
+                        </div>
+
+                        <!-- Imagen lateral siempre visible por fuera del reproductor: game40_20.jpg -->
+                        <div class="md:col-span-4 crt-casing p-2.5 sm:p-3 rounded-2xl flex flex-col justify-between">
+                            <div class="relative bg-zinc-900 rounded-xl overflow-hidden flex-1 min-h-[190px] flex items-center justify-center border border-zinc-800">
+                                <img id="game40SideImg"
+                                    src="./game40_20.jpg"
+                                    alt="Game40 20 años"
+                                    class="w-full h-full object-contain"
+                                    onerror="this.onerror=null; this.src='https://placehold.co/220x260/18181b/fb7185?text=game40_20.jpg';">
+                            </div>
+                            <div class="mt-2 px-1 text-center">
+                                <div class="text-[11px] font-semibold text-rose-300">Game40</div>
+                                <div class="text-[10px] font-mono text-zinc-400 truncate">./game40_20.jpg</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Cuerpo del Hito: MUP (Monstruo estilo Jabba el Hutt se come al dinosaurio) -->
+            <div id="contentMup" class="bg-zinc-950 border-x border-b border-zinc-300 rounded-b-xl p-4 sm:p-6 text-zinc-200 hidden">
+                <div class="max-w-xl mx-auto">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                        <div class="flex items-center gap-2">
+                            <span class="inline-block w-2.5 h-2.5 rounded-full bg-lime-400 animate-pulse"></span>
+                            <h3 class="pixel-font text-xs sm:text-sm text-white tracking-tight">
+                                MUP
+                            </h3>
+                            <span class="text-[11px] bg-zinc-800 text-lime-300 px-2 py-0.5 rounded border border-zinc-700 font-mono">
+                                ¡MUP SE COME AL DINO!
+                            </span>
+                        </div>
+                    </div>
+
+                    <div class="crt-casing w-full p-2.5 sm:p-3.5 rounded-2xl">
+                        <div class="relative bg-black rounded-xl overflow-hidden aspect-video flex items-center justify-center border border-zinc-800">
+                            <video id="videoMupPlayer"
+                                class="w-full h-full object-contain"
+                                src="./mup_se_come_Angel.mp4"
+                                autoplay
+                                playsinline
+                                controls>
+                            </video>
+                        </div>
+
+                        <div class="flex items-center justify-between mt-2.5 px-1 text-zinc-400 text-[11px]">
+                            <div class="flex items-center gap-2">
+                                <span class="text-lime-400 font-mono">VÍDEO:</span>
+                                <span class="font-mono text-zinc-200 truncate">./mup_se_come_Angel.mp4</span>
+                            </div>
+                            <button id="btnToggleMuteMup" type="button" class="text-zinc-300 hover:text-white underline cursor-pointer">
+                                🔊 Audio
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Cuerpo del Hito: 1998 ("Bloobs 3D" - Reproductor de Vídeo + Captura Original Mac) -->
+            <div id="content1998" class="bg-zinc-950 border-x border-b border-zinc-300 rounded-b-xl p-4 sm:p-6 text-zinc-200 hidden">
+                <div class="max-w-2xl mx-auto">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                        <div class="flex items-center gap-2">
+                            <span class="inline-block w-2.5 h-2.5 rounded-full bg-purple-400 animate-pulse"></span>
+                            <h3 class="pixel-font text-xs sm:text-sm text-white tracking-tight">
+                                Bloobs 3D
+                            </h3>
+                            <span class="text-[11px] bg-zinc-800 text-purple-300 px-2 py-0.5 rounded border border-zinc-700 font-mono">
+                                MAC → WIN95 • 1998
+                            </span>
+                        </div>
+
+                        <label for="inputSnood1998"
+                            class="px-2.5 py-1 rounded bg-zinc-800 hover:bg-zinc-700 border border-zinc-600 text-zinc-200 text-xs font-medium flex items-center gap-1.5 cursor-pointer transition">
+                            <span>🖼️ CAMBIAR GIF/IMG</span>
+                            <input id="inputSnood1998" type="file" accept="image/*" class="hidden">
+                        </label>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-stretch">
+                        <!-- Vídeo de tu versión Bloobs 3D -->
+                        <div class="md:col-span-8 crt-casing p-2.5 sm:p-3 rounded-2xl flex flex-col justify-between">
+                            <div class="relative bg-black rounded-xl overflow-hidden aspect-video flex items-center justify-center border border-zinc-800">
+                                <video id="video1998Player"
+                                    class="w-full h-full object-contain"
+                                    src="./bloobs3d.mp4"
+                                    loop
+                                    autoplay
+                                    playsinline
+                                    controls>
+                                </video>
+                            </div>
+
+                            <div class="flex flex-wrap items-center justify-between gap-2 mt-2.5 px-1 text-zinc-400 text-[11px]">
+                                <div class="flex items-center gap-1.5">
+                                    <span class="text-purple-400 font-mono">VÍDEO:</span>
+                                    <span class="font-mono text-zinc-200">./bloobs3d.mp4</span>
+                                </div>
+                                <button id="btnToggleMute1998" type="button" class="text-zinc-300 hover:text-white underline cursor-pointer">
+                                    🔊 Audio
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Inspiración original de Mac (Snood - Slanty Town) -->
+                        <div class="md:col-span-4 crt-casing p-2.5 sm:p-3 rounded-2xl flex flex-col justify-between">
+                            <div class="relative bg-zinc-900 rounded-xl overflow-hidden flex-1 min-h-[210px] flex items-center justify-center border border-zinc-800">
+                                <img id="snood1998Img"
+                                    src="./tmliruws3zy91.gif"
+                                    alt="Snood (Mac) - Nivel 2 Slanty Town"
+                                    class="w-full h-full object-contain"
+                                    onerror="this.onerror=null; this.src='https://placehold.co/240x320/18181b/c084fc?text=Snood+Mac%0A(tmliruws3zy91.gif)';">
+                            </div>
+
+                            <div class="mt-2.5 px-1 text-center">
+                                <div class="text-[11px] font-semibold text-purple-300">Inspiración Original (Mac)</div>
+                                <div id="snood1998FileName" class="text-[10px] font-mono text-zinc-400 truncate">./tmliruws3zy91.gif</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Cuerpo del Hito: 2004 ("Porting to Java, J2ME" - Carrusel Autocontenido + Enlace UOC) -->
+            <div id="content2004" class="bg-zinc-950 border-x border-b border-zinc-300 rounded-b-xl p-4 sm:p-6 text-zinc-200 hidden">
+                <div class="max-w-2xl mx-auto">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                        <div class="flex items-center gap-2">
+                            <span class="inline-block w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse"></span>
+                            <h3 class="pixel-font text-xs sm:text-sm text-white tracking-tight">
+                                Porting to Java, J2ME
+                            </h3>
+                            <span class="text-[11px] bg-zinc-800 text-amber-300 px-2 py-0.5 rounded border border-zinc-700 font-mono">
+                                MIDP 2.0 • 2004
+                            </span>
+                        </div>
+
+                        <div class="flex items-center gap-2">
+                            <span id="j2meSlideCounter" class="text-[11px] font-mono text-zinc-400">1 / 3</span>
+                        </div>
+                    </div>
+
+                    <!-- Carrusel de capturas originales (rotación automática cada 2.5s) -->
+                    <div class="crt-casing w-full p-2.5 sm:p-3.5 rounded-2xl">
+                        <div class="relative bg-zinc-900 rounded-xl overflow-hidden min-h-[260px] sm:min-h-[320px] p-3 flex items-center justify-center border border-zinc-800">
+                            <div id="j2meSlideStage" class="w-full flex flex-wrap sm:flex-nowrap items-center justify-center gap-2.5"></div>
+
+                            <!-- Botones anterior / siguiente -->
+                            <button id="btnJ2mePrev" type="button"
+                                class="absolute left-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/75 hover:bg-black text-white border border-zinc-600 flex items-center justify-center text-xs cursor-pointer transition z-10"
+                                aria-label="Imagen anterior">
+                                ◀
+                            </button>
+                            <button id="btnJ2meNext" type="button"
+                                class="absolute right-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/75 hover:bg-black text-white border border-zinc-600 flex items-center justify-center text-xs cursor-pointer transition z-10"
+                                aria-label="Imagen siguiente">
+                                ▶
+                            </button>
+                        </div>
+
+                        <!-- Pie del carrusel con título de diapositiva, puntos y pausa/play -->
+                        <div class="flex flex-wrap items-center justify-between gap-2 mt-2.5 px-1 text-xs">
+                            <span id="j2meSlideCaption" class="font-medium text-amber-300 truncate max-w-[260px] sm:max-w-sm">
+                                1. Emuladores J2ME: DefaultColorPhone, PDA y Nokia S60
+                            </span>
+
+                            <div class="flex items-center gap-3">
+                                <div id="j2meDots" class="flex items-center gap-1.5"></div>
+                                <button id="btnJ2mePlayPause" type="button"
+                                    class="text-[11px] font-mono text-zinc-300 hover:text-white underline cursor-pointer">
+                                    ⏸ Pausar
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Enlace al Proyecto Final de Carrera en la UOC -->
+                    <div class="mt-3.5 bg-zinc-900/90 border border-zinc-700 rounded-xl p-3 sm:p-3.5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                        <div class="text-xs text-zinc-300 leading-relaxed">
+                            <div class="font-semibold text-white mb-0.5">📄 Proyecto Final de Carrera (UOC)</div>
+                            <div class="text-zinc-400">Memoria completa donde se detalla el diseño y desarrollo de Bloobs para Java J2ME.</div>
+                        </div>
+                        <a href="https://openaccess.uoc.edu/items/2e32e304-7489-4318-9b33-7b89f026dbff/full"
+                           target="_blank"
+                           rel="noopener noreferrer"
+                           class="shrink-0 px-3.5 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-zinc-950 font-semibold text-xs flex items-center gap-1.5 transition shadow-xs">
+                            <span>VER MEMORIA UOC</span>
+                            <span>↗</span>
+                        </a>
+                    </div>
+                </div>
+            </div>
+            <!-- Cuerpo del Hito: Meta 2020 (Ventas 3DBloobs) -->
+            <div id="content2020Dashboard" class="bg-zinc-950 border-x border-b border-zinc-300 rounded-b-xl p-6 sm:p-8 text-zinc-200 hidden">
+                <div class="max-w-xl mx-auto crt-casing p-6 rounded-2xl text-center">
+                    <div class="text-xs font-mono text-emerald-400 mb-2">META ALCANZADA • 2020</div>
+                    <h3 class="pixel-font text-sm sm:text-base text-white mb-5">Ventas 3DBloobs</h3>
+                    <a id="btnOpen3DBloobsSales"
+                       href="./3DBloobs_Sales_Atlas_v4.html"
+                       target="_blank"
+                       rel="noopener noreferrer"
+                       class="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-semibold text-xs sm:text-sm transition shadow-xs">
+                        <span>ABRIR VENTAS 3DBLOOBS</span>
+                        <span>↗</span>
+                    </a>
+                </div>
+            </div>
+
+            <!-- Cuerpo del Hito: BONUS TRACK (MUP + RetroGaming YouTube desde 0:00) -->
+            <div id="contentBonus" class="bg-zinc-950 border-x border-b border-zinc-300 rounded-b-xl p-4 sm:p-6 text-zinc-200 hidden">
+                <div class="max-w-xl mx-auto">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                        <div class="flex items-center gap-2">
+                            <span class="inline-block w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse"></span>
+                            <h3 class="pixel-font text-xs sm:text-sm text-white tracking-tight">
+                                RetroGaming
+                            </h3>
+                            <span class="text-[11px] bg-zinc-800 text-amber-300 px-2 py-0.5 rounded border border-zinc-700 font-mono">
+                                BONUS TRACK • MUP
+                            </span>
+                        </div>
+
+                        <a href="https://www.youtube.com/watch?v=NnfDnUre1N0&t=0s"
+                           target="_blank"
+                           rel="noopener noreferrer"
+                           class="px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-500 text-white font-semibold text-xs flex items-center gap-1.5 transition">
+                            <span>▶ VER EN YOUTUBE</span>
+                            <span>↗</span>
+                        </a>
+                    </div>
+
+                    <div class="crt-casing w-full p-2.5 sm:p-3.5 rounded-2xl">
+                        <div class="relative bg-black rounded-xl overflow-hidden aspect-video flex flex-col items-center justify-center p-4 text-center border border-zinc-800">
+                            <div id="bonusYoutubePrompt" class="flex flex-col items-center justify-center">
+                                <div class="pixel-font text-xs text-amber-400 mb-2">YOUTUBE • RETROGAMES</div>
+                                <p class="text-xs text-zinc-300 max-w-sm mb-3 leading-relaxed">
+                                    Pulsa el botón para abrir el vídeo en YouTube desde el segundo 0:00:
+                                </p>
+                                <div class="flex flex-wrap items-center justify-center gap-2">
+                                    <a id="btnOpenBonusYoutube"
+                                       href="https://www.youtube.com/watch?v=NnfDnUre1N0&t=0s"
+                                       target="_blank"
+                                       rel="noopener noreferrer"
+                                       class="px-4 py-2 rounded-lg bg-amber-400 hover:bg-amber-300 text-zinc-950 font-semibold text-xs flex items-center gap-1.5 transition">
+                                        <span>▶ VER EN YOUTUBE (0:00)</span>
+                                        <span>↗</span>
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center justify-between mt-2.5 px-1 text-zinc-400 text-[11px]">
+                            <span class="font-mono text-amber-300 truncate">RetroGaming • Inicio 0:00</span>
+                            <a href="https://www.youtube.com/watch?v=NnfDnUre1N0&t=0s"
+                               target="_blank"
+                               rel="noopener noreferrer"
+                               class="text-amber-300 hover:text-amber-200 underline font-mono">
+                                youtube.com/watch?v=NnfDnUre1N0 ↗
+                            </a>
+                        </div>
+                        <audio id="audioMupRegurgita" src="./mup_regurgita.mpeg" preload="auto"></audio>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Banner Final al completar todos los años -->
+        <section id="completedBanner" class="w-full mt-4 bg-white border border-zinc-300 rounded-xl p-5 text-center hidden animate-panel">
+            <div class="pixel-font text-sm sm:text-base text-[#202124] mb-2">¡CRÓNICA COMPLETADA (1981–2020)!</div>
+            <p class="text-sm text-[#5f6368] mb-4">
+                Has recorrido todas las etapas de la línea temporal. Puedes volver a empezar o pulsar cualquier año arriba para revisitarlo.
+            </p>
+            <div class="flex flex-wrap items-center justify-center gap-3">
+                <button id="btnContinueRunBottom" type="button"
+                    class="px-4 py-2 bg-zinc-200 hover:bg-zinc-300 text-[#202124] text-xs sm:text-sm font-medium rounded-lg cursor-pointer transition">
+                    CERRAR PANEL
+                </button>
+                <button id="btnRestartTimeline" type="button"
+                    class="px-4 py-2 bg-[#202124] hover:bg-black text-white text-xs sm:text-sm font-medium rounded-lg cursor-pointer transition">
+                    CORRER DE NUEVO
+                </button>
+                <button id="btnBonusTrack" type="button"
+                    class="px-4 py-2 bg-amber-500 hover:bg-amber-400 text-zinc-950 text-xs sm:text-sm font-bold rounded-lg cursor-pointer transition shadow-xs">
+                    ★ BONUS TRACK
+                </button>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Overlay a ancho completo de ventana para Meta 2020 -->
+    <div id="sales2020FullOverlay" class="fixed inset-0 z-50 bg-[#07111d] flex flex-col hidden">
+        <div class="flex items-center justify-between px-4 py-2.5 bg-[#0d1d2c] border-b border-[#1e3b52] text-xs text-[#9db6cc]">
+            <div class="flex items-center gap-3">
+                <span class="font-mono text-[#70f0d1] font-semibold">🏁 META 2020</span>
+                <span class="font-mono hidden sm:inline">3D BLOOBS — SHAREWARE SALES ATLAS</span>
+            </div>
+            <div class="flex items-center gap-2">
+                <button id="btnFull2020Continue" type="button"
+                    class="px-3 py-1.5 rounded-lg bg-[#1b4964] hover:bg-[#235d80] text-white font-semibold text-xs cursor-pointer transition">
+                    SEGUIR CORRIENDO ▶
+                </button>
+                <button id="btnCloseFull2020" type="button"
+                    class="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 border border-zinc-600 text-zinc-200 text-xs font-medium cursor-pointer transition">
+                    ✕ CERRAR
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Listado BASIC Original del ZX81 -->
+    <div id="basicModal" class="fixed inset-0 bg-black/80 backdrop-blur-xs z-50 hidden items-center justify-center p-3 sm:p-6">
+        <div class="bg-[#d4d4d4] text-[#111111] border-4 border-zinc-800 rounded-xl w-full max-w-2xl max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+            <div class="bg-[#111111] text-[#d4d4d4] px-4 py-2.5 flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <span class="bg-[#d4d4d4] text-[#111111] px-1.5 py-0.5 text-xs font-bold">LIST</span>
+                    <span class="text-sm sm:text-base font-bold tracking-wider">ESQUI_1982.P (SINCLAIR BASIC)</span>
+                </div>
+                <button id="btnCloseBasic" type="button" class="text-[#d4d4d4] hover:text-white px-2 py-0.5 text-lg font-bold cursor-pointer">
+                    ✕
+                </button>
+            </div>
+            <div class="p-4 overflow-y-auto text-xs sm:text-sm leading-relaxed font-mono">
+                <pre id="basicCodeBlock" class="bg-[#c8c8c8] p-3 sm:p-4 rounded border-2 border-[#111111] overflow-x-auto leading-6 select-all">  10 REM ** ESQUI CENITAL **
+  20 REM REVISTA INFORMATICA 1982
+  30 LET HI=0
+  40 CLS
+  50 LET X=15
+  60 LET P=0
+  70 LET D=2
+  80 PRINT AT 0,0;"PUNTOS:";P;AT 0,18;"RECORD:";HI
+  90 PRINT AT 11,X;"H"
+ 100 LET A$=INKEY$
+ 110 IF A$="5" OR A$="O" THEN LET X=X-(X>1)
+ 120 IF A$="8" OR A$="P" THEN LET X=X+(X<30)
+ 130 PRINT AT 11,X;" "
+ 140 SCROLL
+ 150 PRINT AT 0,0;"PUNTOS:";P;AT 0,18;"RECORD:";HI
+ 160 FOR I=1 TO D
+ 170 LET T=INT (RND*30)+1
+ 180 PRINT AT 21,T;"*"
+ 190 NEXT I
+ 200 IF P/50=INT (P/50) AND D<6 THEN LET D=D+1
+ 210 REM COMPROBAR CHOQUE EN FILA 11
+ 220 IF SCREEN$(11,X)="*" THEN GOTO 260
+ 230 LET P=P+1
+ 240 IF P>HI THEN LET HI=P
+ 250 GOTO 90
+ 260 PRINT AT 11,X;"#"
+ 270 PRINT AT 5,7;"FIN DEL DESCENSO"
+ 280 PRINT AT 7,5;"PULSA RUN PARA JUGAR"
+ 290 STOP</pre>
+            </div>
+            <div class="bg-zinc-300 px-4 py-2.5 border-t border-zinc-400 flex items-center justify-between gap-2">
+                <span id="copyFeedback" class="text-xs font-bold text-zinc-800"></span>
+                <div class="flex items-center gap-2 ml-auto">
+                    <button id="btnCopyBasic" type="button" class="px-3 py-1.5 bg-[#111111] text-[#d4d4d4] hover:bg-zinc-800 rounded text-xs font-bold cursor-pointer">
+                        📋 COPIAR
+                    </button>
+                    <button id="btnCloseBasic2" type="button" class="px-3 py-1.5 bg-zinc-400 hover:bg-zinc-500 text-[#111111] rounded text-xs font-bold cursor-pointer">
+                        CERRAR
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * ============================================================================
+         * 1. MOTOR PRINCIPAL DEL RUNNER PIXEL ART (ESTILO CHROME DINO)
+         * ============================================================================
+         */
+        const MILESTONES = [
+            {
+                id: '1981',
+                year: 1981,
+                label: '1981',
+                title: 'Sinclair ZX81 — Esquí Cenital en BASIC',
+                subtitle: '1 KB de RAM • Listados de revista y comando SCROLL'
+            },
+            {
+                id: '1985',
+                year: 1985,
+                label: '1985',
+                title: 'Sinclair ZX Spectrum 48K — "Snoppy"',
+                subtitle: 'Carga desde cinta de casete y sprites a color'
+            },
+            {
+                id: '1987',
+                year: 1987,
+                label: '1987',
+                title: 'Ingeniero Informático — Primeros pasos',
+                subtitle: 'Archivo histórico en vídeo (1987)'
+            },
+            {
+                id: '1995',
+                year: 1994,
+                label: '1994',
+                title: 'BitaBit — Divulgación tecnológica y demos',
+                subtitle: 'Programa de TV y CD-ROM multimedia (1994)'
+            },
+            {
+                id: '1995_game40',
+                year: 1995,
+                label: '1995',
+                title: 'Game40 — Radio y cultura del videojuego',
+                subtitle: 'Los 40 Principales • Especial videojuegos (1995)'
+            },
+            {
+                id: 'mup',
+                year: 'MUP',
+                label: 'MUP',
+                title: 'MUP — ¡El monstruo se come al dinosaurio!',
+                subtitle: 'Encuentro con MUP en el camino'
+            },
+            {
+                id: '1998',
+                year: 1998,
+                label: '1998',
+                title: 'Bloobs 3D — De Macintosh a Windows 95',
+                subtitle: 'Inspirado en Snood • Motor 3D propio y shareware'
+            },
+            {
+                id: '2004',
+                year: 2004,
+                label: '2004',
+                title: 'Porting to Java, J2ME — Bloobs en móviles',
+                subtitle: 'Proyecto Final de Carrera (UOC) • Nokia S60 y MIDP 2.0'
+            },
+            {
+                id: '2010',
+                year: 2009,
+                label: '2009',
+                title: 'Xcode iOS — Bloobs para iPhone y iPad',
+                subtitle: 'Salto a pantallas táctiles y evolución iOS'
+            },
+            {
+                id: '2020',
+                year: 2020,
+                label: '2020',
+                title: 'Meta 2020 — 3D Bloobs Shareware Sales Atlas',
+                subtitle: 'Cronología acumulativa de ventas y devoluciones (1998–2020)'
+            }
+        ];
+
+        const BONUS_MILESTONE = {
+            id: 'bonus',
+            year: 'BONUS',
+            label: 'BONUS',
+            title: 'Bonus Track — RetroGaming con MUP',
+            subtitle: '¡MUP vuelve a atrapar al dinosaurio! Especial RetroGaming'
+        };
+
+        const MILESTONE_YEARS = MILESTONES.map(m => m.year);
+
+        const dinoCanvas = document.getElementById('dinoCanvas');
+        const dCtx = dinoCanvas.getContext('2d');
+        const RUNNER_W = 600;
+        const RUNNER_H = 165;
+        dinoCanvas.width = RUNNER_W;
+        dinoCanvas.height = RUNNER_H;
+
+        const GROUND_Y = 138;
+        const GRAVITY = 0.62;
+        const JUMP_FORCE = -10.8;
+
+        let runnerState = 'WAITING'; // 'WAITING' | 'RUNNING' | 'MILESTONE_PAUSED' | 'COMPLETED'
+        let currentMilestoneIdx = 0;
+        let bonusModeActive = false;
+        let runDistance = 0;
+        let runnerFrame = 0;
+        let runnerSpeed = 4.6;
+        let zxSoundEnabled = true;
+
+        const player = {
+            x: 52,
+            y: GROUND_Y - 34,
+            width: 26,
+            height: 34,
+            vy: 0,
+            grounded: true,
+            crashed: false
+        };
+
+        let yearObstacle = null;
+        let groundDots = Array.from({ length: 28 }, () => ({
+            x: Math.random() * RUNNER_W,
+            y: GROUND_Y + 4 + Math.floor(Math.random() * 14),
+            w: Math.random() > 0.6 ? 4 : 2
+        }));
+        let clouds = [
+            { x: 160, y: 34 },
+            { x: 420, y: 24 }
+        ];
+
+        // --- SINTETIZADOR DE AUDIO RETRO ---
+        let sharedAudioCtx = null;
+
+        function ensureAudio() {
+            if (!sharedAudioCtx) {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (AudioCtx) {
+                    sharedAudioCtx = new AudioCtx();
+                }
+            }
+            if (sharedAudioCtx && sharedAudioCtx.state === 'suspended') {
+                sharedAudioCtx.resume();
+            }
+        }
+
+        function playDinoBeep(freq, dur = 0.08, type = 'square', vol = 0.05) {
+            try {
+                ensureAudio();
+                if (!sharedAudioCtx) return;
+                const osc = sharedAudioCtx.createOscillator();
+                const gain = sharedAudioCtx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, sharedAudioCtx.currentTime);
+                gain.gain.setValueAtTime(vol, sharedAudioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, sharedAudioCtx.currentTime + dur);
+                osc.connect(gain);
+                gain.connect(sharedAudioCtx.destination);
+                osc.start();
+                osc.stop(sharedAudioCtx.currentTime + dur);
+            } catch (e) {
+                // Ignorar bloqueo de audio
+            }
+        }
+
+        function drawPixelMatrix(ctx, matrix, startX, startY, scale = 2, color = '#535353') {
+            ctx.fillStyle = color;
+            for (let r = 0; r < matrix.length; r++) {
+                const row = matrix[r];
+                for (let c = 0; c < row.length; c++) {
+                    if (row[c] === 'X') {
+                        ctx.fillRect(
+                            Math.round(startX + c * scale),
+                            Math.round(startY + r * scale),
+                            scale,
+                            scale
+                        );
+                    }
+                }
+            }
+        }
+
+        // Sprites del personaje corredor estilo Chrome Dino
+        const DINO_SPRITE_RUN1 = [
+            ".......XXXXXXX.",
+            "......XXXXXXXXX",
+            "......XX.XXXXXX",
+            "......XXXXXXXXX",
+            "......XXXXXXXXX",
+            "......XXXXX....",
+            "......XXXXXXXX.",
+            "X....XXXXXXX...",
+            "XX..XXXXXXXX...",
+            "XXXXXXXXXXXX...",
+            "XXXXXXXXXXXX...",
+            ".XXXXXXXXXX....",
+            "..XXXXXXXX.....",
+            "...XXXXXX......",
+            "...XX..XX......",
+            "...XX..........",
+            "...XXX........."
+        ];
+
+        const DINO_SPRITE_RUN2 = [
+            ".......XXXXXXX.",
+            "......XXXXXXXXX",
+            "......XX.XXXXXX",
+            "......XXXXXXXXX",
+            "......XXXXXXXXX",
+            "......XXXXX....",
+            "......XXXXXXXX.",
+            "X....XXXXXXX...",
+            "XX..XXXXXXXX...",
+            "XXXXXXXXXXXX...",
+            "XXXXXXXXXXXX...",
+            ".XXXXXXXXXX....",
+            "..XXXXXXXX.....",
+            "...XXXXXX......",
+            "...XX..XX......",
+            ".......XX......",
+            ".......XXX....."
+        ];
+
+        const CLOUD_SPRITE = [
+            "......XXXXXX........",
+            "....XXXXXXXXXX......",
+            "..XXXXXXXXXXXXXX....",
+            "XXXXXXXXXXXXXXXXXX..",
+            "XXXXXXXXXXXXXXXXXXXX"
+        ];
+
+        const CACTUS_SPRITE = [
+            "....XX....",
+            "....XX....",
+            "X...XX...X",
+            "X...XX...X",
+            "X...XX...X",
+            "XXXXXX...X",
+            ".XXXXX...X",
+            "....XXXXXX",
+            "....XXXXX.",
+            "....XX....",
+            "....XX....",
+            "....XX....",
+            "....XX...."
+        ];
+
+        // Monstruo estilo Jabba el Hutt ("MUP") mirando hacia el dinosaurio con boca abierta
+        const MUP_SPRITE = [
+            "..............GGGGGGGGGGGG..........",
+            "............GGGGGGGGGGGGGGGG........",
+            "..........GGGGYYGGGGGGYYGGGGGG......",
+            ".........GGGGYKKYGGGGYKKYGGGGGG.....",
+            "........GGGGGGGGGGGGGGGGGGGGGGGG....",
+            ".......GGGGGGGGGGGGGGGGGGGGGGGGGG...",
+            "......GGGGGGGGGGGGGGGGGGGGGGGGGGGG..",
+            ".....KKKKKKKKKKKKGGGGGGGGGGGGGGGGGG.",
+            "....KRRRRRRRRRRRRKGGGGGGGGGGGGGGGGGG",
+            "...KRRRRRRRRRRRRRRKGGGGGGGGGGGGGGGGG",
+            "...KRRRRRRRRRRRRRRKGGGGGGGGGGGGGGGGG",
+            "....KRRRRRRRRRRRRKGGGGGGGGGGGGGGGGGG",
+            ".....KKKKKKKKKKKKGGGGGGGGGGGGGGGGGGG",
+            "......GGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+            ".....GGGGLLLLLLLLGGGGGGGGGGGGGGGGGGG",
+            "....GGGGLLLLLLLLLLGGGGGGGGGGGGGGGGGG",
+            "...GGGGLLLLLLLLLLLLGGGGGGGGGGGGGGGGG",
+            "..GGGGGGGGLLLLLLLLGGGGGGGGGGGGGGGGGG",
+            ".GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+            "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+            "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG"
+        ];
+
+        const hudMilestoneCount = document.getElementById('hudMilestoneCount');
+        const timelinePills = document.getElementById('timelinePills');
+        const offlineMessageSection = document.getElementById('offlineMessageSection');
+        const milestonePanel = document.getElementById('milestonePanel');
+        const milestoneYearBadge = document.getElementById('milestoneYearBadge');
+        const milestoneTitle = document.getElementById('milestoneTitle');
+        const milestoneSubtitle = document.getElementById('milestoneSubtitle');
+        const completedBanner = document.getElementById('completedBanner');
+
+        const content1981 = document.getElementById('content1981');
+        const content1985 = document.getElementById('content1985');
+        const content1987 = document.getElementById('content1987');
+        const content1995 = document.getElementById('content1995');
+        const content1995_game40 = document.getElementById('content1995_game40');
+        const contentMup = document.getElementById('contentMup');
+        const content1998 = document.getElementById('content1998');
+        const content2004 = document.getElementById('content2004');
+        const content2009 = document.getElementById('content2009');
+        const content2020Dashboard = document.getElementById('content2020Dashboard');
+        const contentBonus = document.getElementById('contentBonus');
+
+        function spawnNextYearObstacle() {
+            if (bonusModeActive) {
+                yearObstacle = {
+                    milestoneIdx: -1,
+                    text: 'MUP',
+                    isGoal: false,
+                    isMup: true,
+                    isBonus: true,
+                    x: RUNNER_W + 90,
+                    y: GROUND_Y - 42,
+                    badgeWidth: 72,
+                    cactusWidth: 0,
+                    width: 72,
+                    height: 42
+                };
+                return;
+            }
+
+            if (currentMilestoneIdx >= MILESTONES.length) {
+                yearObstacle = null;
+                return;
+            }
+            const m = MILESTONES[currentMilestoneIdx];
+            const isFinalGoal = currentMilestoneIdx === MILESTONES.length - 1 && m.id === '2020';
+            const isMupMonster = m.id === 'mup';
+
+            if (isMupMonster) {
+                yearObstacle = {
+                    milestoneIdx: currentMilestoneIdx,
+                    text: 'MUP',
+                    isGoal: false,
+                    isMup: true,
+                    x: RUNNER_W + 90,
+                    y: GROUND_Y - 42,
+                    badgeWidth: 72,
+                    cactusWidth: 0,
+                    width: 72,
+                    height: 42
+                };
+                return;
+            }
+
+            const labelText = isFinalGoal ? `META ${m.year}` : String(m.year);
+            const badgeWidth = isFinalGoal ? 96 : (labelText.length * 11 + 18);
+            const cactusWidth = isFinalGoal ? 0 : 20;
+            yearObstacle = {
+                milestoneIdx: currentMilestoneIdx,
+                text: labelText,
+                isGoal: isFinalGoal,
+                isMup: false,
+                x: RUNNER_W + 90,
+                y: isFinalGoal ? (GROUND_Y - 78) : (GROUND_Y - 26),
+                badgeWidth: badgeWidth,
+                cactusWidth: cactusWidth,
+                width: badgeWidth + (cactusWidth ? cactusWidth + 6 : 0),
+                height: isFinalGoal ? 78 : 26
+            };
+        }
+
+        function updateTimelineHud() {
+            hudMilestoneCount.textContent = `${Math.min(currentMilestoneIdx, MILESTONES.length)} / ${MILESTONES.length}`;
+            timelinePills.innerHTML = '';
+
+            MILESTONES.forEach((m, idx) => {
+                const pill = document.createElement('button');
+                pill.type = 'button';
+                const isActive = runnerState === 'MILESTONE_PAUSED' && idx === currentMilestoneIdx;
+                const isVisited = idx < currentMilestoneIdx;
+
+                pill.className = isActive
+                    ? 'px-2 py-0.5 rounded bg-[#202124] text-white font-mono text-[10px] font-bold cursor-pointer'
+                    : isVisited
+                        ? 'px-2 py-0.5 rounded bg-zinc-300 hover:bg-zinc-400 text-[#202124] font-mono text-[10px] font-semibold cursor-pointer'
+                        : 'px-2 py-0.5 rounded bg-zinc-200 hover:bg-zinc-300 text-[#5f6368] font-mono text-[10px] cursor-pointer';
+
+                pill.textContent = m.label;
+                pill.title = `${m.year}: ${m.title}`;
+                pill.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    openMilestone(idx);
+                });
+                timelinePills.appendChild(pill);
+            });
+        }
+
+        function stopAllMilestoneMedia() {
+            zxState = 'IDLE';
+            specStopAll();
+            pauseVideo1987();
+            pauseVideo1995();
+            stopGame40Gallery();
+            pauseVideoMup();
+            pauseVideo1998();
+            stopJ2meCarousel();
+            stopIos2009Gallery();
+            stopSales2020Dashboard();
+            stopBonusYoutube();
+        }
+
+        function hideAllMilestoneBodies() {
+            content1981.classList.add('hidden');
+            content1985.classList.add('hidden');
+            content1987.classList.add('hidden');
+            content1995.classList.add('hidden');
+            content1995_game40.classList.add('hidden');
+            contentMup.classList.add('hidden');
+            content1998.classList.add('hidden');
+            content2004.classList.add('hidden');
+            content2009.classList.add('hidden');
+            content2020Dashboard.classList.add('hidden');
+            contentBonus.classList.add('hidden');
+        }
+
+        function openBonusMilestone() {
+            stopAllMilestoneMedia();
+            hideAllMilestoneBodies();
+
+            bonusModeActive = true;
+            runnerState = 'MILESTONE_PAUSED';
+            player.crashed = true;
+            player.x = 76;
+            player.y = GROUND_Y - player.height;
+            yearObstacle = {
+                milestoneIdx: -1,
+                text: 'MUP',
+                isGoal: false,
+                isMup: true,
+                isBonus: true,
+                x: 92,
+                y: GROUND_Y - 42,
+                badgeWidth: 72,
+                cactusWidth: 0,
+                width: 72,
+                height: 42
+            };
+
+            milestoneYearBadge.textContent = BONUS_MILESTONE.year;
+            milestoneTitle.textContent = BONUS_MILESTONE.title;
+            milestoneSubtitle.textContent = BONUS_MILESTONE.subtitle;
+
+            offlineMessageSection.classList.add('hidden');
+            completedBanner.classList.add('hidden');
+            milestonePanel.classList.remove('hidden');
+            contentBonus.classList.remove('hidden');
+            initBonusYoutube();
+            updateTimelineHud();
+        }
+
+        function openMilestone(idx) {
+            if (idx < 0 || idx >= MILESTONES.length) return;
+            stopAllMilestoneMedia();
+            hideAllMilestoneBodies();
+
+            bonusModeActive = false;
+            currentMilestoneIdx = idx;
+            runnerState = 'MILESTONE_PAUSED';
+            player.crashed = true;
+
+            const m = MILESTONES[idx];
+            if (m.id === '2020') {
+                player.x = 52;
+                player.y = GROUND_Y - player.height;
+                yearObstacle = {
+                    milestoneIdx: idx,
+                    text: 'META 2020',
+                    isGoal: true,
+                    isMup: false,
+                    x: 42,
+                    y: GROUND_Y - 78,
+                    badgeWidth: 96,
+                    cactusWidth: 0,
+                    width: 96,
+                    height: 78
+                };
+            } else if (m.id === 'mup') {
+                player.x = 76;
+                player.y = GROUND_Y - player.height;
+                yearObstacle = {
+                    milestoneIdx: idx,
+                    text: 'MUP',
+                    isGoal: false,
+                    isMup: true,
+                    x: 92,
+                    y: GROUND_Y - 42,
+                    badgeWidth: 72,
+                    cactusWidth: 0,
+                    width: 72,
+                    height: 42
+                };
+            } else if (!yearObstacle || yearObstacle.milestoneIdx !== idx) {
+                const labelText = String(m.year);
+                const badgeWidth = labelText.length * 11 + 18;
+                yearObstacle = {
+                    milestoneIdx: idx,
+                    text: labelText,
+                    isGoal: false,
+                    isMup: false,
+                    x: 78,
+                    y: GROUND_Y - 26,
+                    badgeWidth: badgeWidth,
+                    cactusWidth: 20,
+                    width: badgeWidth + 26,
+                    height: 26
+                };
+            }
+
+            milestoneYearBadge.textContent = String(m.year);
+            milestoneTitle.textContent = m.title;
+            milestoneSubtitle.textContent = m.subtitle;
+
+            offlineMessageSection.classList.add('hidden');
+            completedBanner.classList.add('hidden');
+            milestonePanel.classList.remove('hidden');
+
+            if (m.id === '1981') {
+                content1981.classList.remove('hidden');
+                zxShowTitleScreen();
+            } else if (m.id === '1985') {
+                content1985.classList.remove('hidden');
+                specStartTapeLoad();
+            } else if (m.id === '1987') {
+                content1987.classList.remove('hidden');
+                initVideo1987Milestone();
+            } else if (m.id === '1995') {
+                content1995.classList.remove('hidden');
+                initBitabit1995Milestone();
+            } else if (m.id === '1995_game40') {
+                content1995_game40.classList.remove('hidden');
+                initGame40Milestone();
+            } else if (m.id === 'mup') {
+                contentMup.classList.remove('hidden');
+                initMupMilestone();
+            } else if (m.id === '1998') {
+                content1998.classList.remove('hidden');
+                initBloobs1998Milestone();
+            } else if (m.id === '2004') {
+                content2004.classList.remove('hidden');
+                initJ2me2004Milestone();
+            } else if (m.id === '2010') {
+                content2009.classList.remove('hidden');
+                initIos2009Milestone();
+            } else if (m.id === '2020') {
+                content2020Dashboard.classList.remove('hidden');
+                initSales2020Dashboard();
+            }
+
+            updateTimelineHud();
+        }
+
+        function closeMilestonePanelAndResume() {
+            stopAllMilestoneMedia();
+            hideAllMilestoneBodies();
+            milestonePanel.classList.add('hidden');
+            yearObstacle = null;
+
+            if (bonusModeActive) {
+                bonusModeActive = false;
+                player.x = 52;
+                player.crashed = false;
+                player.y = GROUND_Y - player.height;
+                player.vy = 0;
+                player.grounded = true;
+                runnerState = 'COMPLETED';
+                offlineMessageSection.classList.add('hidden');
+                completedBanner.classList.remove('hidden');
+                updateTimelineHud();
+                return;
+            }
+
+            if (currentMilestoneIdx < MILESTONES.length) {
+                currentMilestoneIdx++;
+            }
+            player.x = 52;
+            player.crashed = false;
+            player.y = GROUND_Y - player.height;
+            player.vy = 0;
+            player.grounded = true;
+
+            if (currentMilestoneIdx >= MILESTONES.length) {
+                runnerState = 'COMPLETED';
+                offlineMessageSection.classList.add('hidden');
+                completedBanner.classList.remove('hidden');
+                updateTimelineHud();
+                return;
+            }
+
+            offlineMessageSection.classList.remove('hidden');
+            runnerState = 'RUNNING';
+            spawnNextYearObstacle();
+            updateTimelineHud();
+        }
+
+        function triggerJumpOrStart() {
+            ensureAudio();
+            if (runnerState === 'WAITING') {
+                runnerState = 'RUNNING';
+                player.vy = JUMP_FORCE;
+                player.grounded = false;
+                playDinoBeep(520, 0.08, 'square', 0.04);
+                spawnNextYearObstacle();
+                updateTimelineHud();
+                return;
+            }
+
+            if (runnerState === 'RUNNING' && player.grounded) {
+                player.vy = JUMP_FORCE;
+                player.grounded = false;
+                playDinoBeep(520, 0.08, 'square', 0.04);
+            }
+        }
+
+        document.getElementById('runnerContainer').addEventListener('pointerdown', (e) => {
+            if (runnerState === 'WAITING' || runnerState === 'RUNNING') {
+                e.preventDefault();
+                triggerJumpOrStart();
+            }
+        });
+
+        function updateRunner() {
+            if (runnerState !== 'RUNNING') return;
+
+            runnerFrame++;
+            runDistance += runnerSpeed * 0.25;
+
+            // Física de salto
+            player.vy += GRAVITY;
+            player.y += player.vy;
+            if (player.y >= GROUND_Y - player.height) {
+                player.y = GROUND_Y - player.height;
+                player.vy = 0;
+                player.grounded = true;
+            }
+
+            // Desplazar detalles del suelo y nubes
+            groundDots.forEach(dot => {
+                dot.x -= runnerSpeed;
+                if (dot.x < -6) dot.x = RUNNER_W + Math.random() * 20;
+            });
+
+            clouds.forEach(cloud => {
+                cloud.x -= runnerSpeed * 0.25;
+                if (cloud.x < -45) cloud.x = RUNNER_W + 30;
+            });
+
+            // Mover obstáculo del año actual
+            if (yearObstacle) {
+                yearObstacle.x -= runnerSpeed;
+
+                if (yearObstacle.isMup) {
+                    // MUP atrae y se come al dinosaurio al acercarse
+                    const mupMouthX = yearObstacle.x + 12;
+                    if (player.x + player.width >= mupMouthX) {
+                        player.x = mupMouthX - 6;
+                        player.y = GROUND_Y - player.height;
+                        playDinoBeep(150, 0.18, 'sawtooth', 0.06);
+                        setTimeout(() => playDinoBeep(95, 0.22, 'sawtooth', 0.06), 90);
+                        if (yearObstacle.isBonus) {
+                            openBonusMilestone();
+                        } else {
+                            openMilestone(yearObstacle.milestoneIdx);
+                        }
+                    }
+                    return;
+                }
+
+                // Detección de choque o salto superado -> abre el recuerdo de ese año
+                const hitBox =
+                    player.x + player.width - 4 > yearObstacle.x &&
+                    player.x + 4 < yearObstacle.x + yearObstacle.width &&
+                    player.y + player.height - 2 > yearObstacle.y;
+
+                const passedObstacle = yearObstacle.x + yearObstacle.width < player.x - 6;
+
+                if (hitBox || passedObstacle) {
+                    playDinoBeep(hitBox ? 220 : 660, 0.12, 'square', 0.05);
+                    openMilestone(yearObstacle.milestoneIdx);
+                }
+            }
+        }
+
+        function renderRunner() {
+            dCtx.fillStyle = '#f7f7f7';
+            dCtx.fillRect(0, 0, RUNNER_W, RUNNER_H);
+
+            // Nubes pixel art
+            clouds.forEach(cloud => {
+                drawPixelMatrix(dCtx, CLOUD_SPRITE, cloud.x, cloud.y, 2, '#dcdcdc');
+            });
+
+            // Línea de horizonte
+            dCtx.fillStyle = '#535353';
+            dCtx.fillRect(0, GROUND_Y, RUNNER_W, 2);
+            groundDots.forEach(dot => {
+                dCtx.fillRect(Math.round(dot.x), dot.y, dot.w, 2);
+            });
+
+            // Marcador superior derecho estilo Chrome Dino
+            dCtx.fillStyle = '#535353';
+            // Obstáculo del año + cactus clásico de Chrome Dino (o arco/portal de META con dos postes en 2020)
+            if (yearObstacle) {
+                const ox = Math.round(yearObstacle.x);
+                const oy = Math.round(yearObstacle.y);
+                const bw = yearObstacle.badgeWidth;
+
+                if (yearObstacle.isGoal) {
+                    const postW = 6;
+                    const archH = 22;
+                    const leftPostX = ox;
+                    const rightPostX = ox + bw - postW;
+
+                    // Dos postes verticales de meta hasta el suelo
+                    dCtx.fillStyle = '#202124';
+                    dCtx.fillRect(leftPostX, oy + archH, postW, GROUND_Y - (oy + archH));
+                    dCtx.fillRect(rightPostX, oy + archH, postW, GROUND_Y - (oy + archH));
+
+                    // Franja ajedrezada sutil en los postes
+                    dCtx.fillStyle = '#70f0d1';
+                    for (let py = oy + archH + 4; py < GROUND_Y - 4; py += 12) {
+                        dCtx.fillRect(leftPostX + 1, py, postW - 2, 4);
+                        dCtx.fillRect(rightPostX + 1, py, postW - 2, 4);
+                    }
+
+                    // Pancarta superior del arco de meta entre los dos postes
+                    dCtx.fillStyle = '#0d4a44';
+                    dCtx.fillRect(ox, oy, bw, archH);
+                    dCtx.strokeStyle = '#70f0d1';
+                    dCtx.lineWidth = 2;
+                    dCtx.strokeRect(ox + 1, oy + 1, bw - 2, archH - 2);
+
+                    // Línea de meta en el suelo entre ambos postes
+                    dCtx.fillStyle = '#0d4a44';
+                    for (let gx = leftPostX + postW; gx < rightPostX; gx += 6) {
+                        dCtx.fillRect(gx, GROUND_Y - 2, 3, 2);
+                    }
+
+                    dCtx.fillStyle = '#70f0d1';
+                    dCtx.font = '8px "Press Start 2P", monospace';
+                    dCtx.textAlign = 'center';
+                    dCtx.fillText(
+                        yearObstacle.text,
+                        Math.round(ox + bw / 2),
+                        Math.round(oy + 14)
+                    );
+                } else if (yearObstacle.isMup) {
+                    // Dibujar monstruo tipo Jabba el Hutt ("MUP")
+                    drawColoredPixelMatrix(dCtx, MUP_SPRITE, ox, oy, 2, {
+                        G: '#5c7c32',
+                        L: '#9bb36b',
+                        Y: '#facc15',
+                        K: '#1f2912',
+                        R: '#b91c1c'
+                    });
+
+                    // Nombre MUP encima del monstruo
+                    dCtx.fillStyle = '#365314';
+                    dCtx.font = '9px "Press Start 2P", monospace';
+                    dCtx.textAlign = 'center';
+                    dCtx.fillText(yearObstacle.isBonus ? 'MUP BONUS' : 'MUP', Math.round(ox + bw / 2), Math.round(oy - 6));
+                } else {
+                    dCtx.fillStyle = '#535353';
+                    dCtx.fillRect(ox, oy, bw, yearObstacle.height);
+                    dCtx.fillStyle = '#f7f7f7';
+                    dCtx.font = '11px "Press Start 2P", monospace';
+                    dCtx.textAlign = 'center';
+                    dCtx.fillText(
+                        yearObstacle.text,
+                        Math.round(ox + bw / 2),
+                        Math.round(oy + 17)
+                    );
+
+                    // Cactus pixel art en los hitos intermedios
+                    if (yearObstacle.cactusWidth > 0) {
+                        drawPixelMatrix(dCtx, CACTUS_SPRITE, ox + bw + 6, GROUND_Y - 26, 2, '#535353');
+                    }
+                }
+            }
+
+            // Personaje Dino (permanece visible junto a la meta y junto a MUP)
+            const sprite = (!player.grounded || Math.floor(runnerFrame / 6) % 2 === 0)
+                ? DINO_SPRITE_RUN1
+                : DINO_SPRITE_RUN2;
+            drawPixelMatrix(dCtx, sprite, player.x, player.y, 2, '#535353');
+
+            if (runnerState === 'WAITING') {
+                dCtx.fillStyle = '#535353';
+                dCtx.font = '9px "Press Start 2P", monospace';
+                dCtx.textAlign = 'center';
+                dCtx.fillText('PULSA ESPACIO O TOCA PARA CORRER', RUNNER_W / 2, 74);
+            }
+        }
+
+        function runnerLoop() {
+            updateRunner();
+            renderRunner();
+            requestAnimationFrame(runnerLoop);
+        }
+
+        /**
+         * ============================================================================
+         * 7B. GALERÍA DEL HITO 2010 ("Xcode iOS") Y DASHBOARD META 2020
+         * ============================================================================
+         */
+        const IOS_2009_IMAGES = [
+            './bloobsiPad1.png',
+            './bloobsiPad2.png',
+            './bloobsiPad3.png',
+            './bloobsiPad4.png',
+            './bloobsiPad5.png',
+            './bloobsiPad6.png'
+        ];
+
+        const ios2009Img = document.getElementById('ios2009Img');
+        const ios2009FileLabel = document.getElementById('ios2009FileLabel');
+        const ios2009Counter = document.getElementById('ios2009Counter');
+        const btnIos2009Toggle = document.getElementById('btnIos2009Toggle');
+
+        let ios2009Idx = 0;
+        let ios2009Timer = null;
+        let ios2009Playing = true;
+
+        function renderIos2009Frame(idx) {
+            ios2009Idx = (idx + IOS_2009_IMAGES.length) % IOS_2009_IMAGES.length;
+            const file = IOS_2009_IMAGES[ios2009Idx];
+            ios2009Img.src = file;
+            ios2009FileLabel.textContent = file;
+            ios2009Counter.textContent = `${ios2009Idx + 1} / ${IOS_2009_IMAGES.length} • 2s`;
+        }
+
+        function startIos2009Timer() {
+            if (ios2009Timer) {
+                clearInterval(ios2009Timer);
+                ios2009Timer = null;
+            }
+            ios2009Timer = setInterval(() => {
+                renderIos2009Frame(ios2009Idx + 1);
+            }, 2000);
+        }
+
+        function stopIos2009Gallery() {
+            if (ios2009Timer) {
+                clearInterval(ios2009Timer);
+                ios2009Timer = null;
+            }
+        }
+
+        function initIos2009Milestone() {
+            ios2009Playing = true;
+            ios2009Idx = 0;
+            btnIos2009Toggle.textContent = '⏸ Pausar';
+            renderIos2009Frame(0);
+            startIos2009Timer();
+        }
+
+        function stopSales2020Dashboard() {
+            // Sin recursos de 2020 activos que detener
+        }
+
+        function initSales2020Dashboard() {
+            // Vista inicial del hito Meta 2020 lista
+        }
+
+        const audioMupRegurgita = document.getElementById('audioMupRegurgita');
+
+        function initBonusYoutube() {
+            if (audioMupRegurgita) {
+                audioMupRegurgita.pause();
+                audioMupRegurgita.loop = false;
+                audioMupRegurgita.currentTime = 0;
+                audioMupRegurgita.play().catch(() => {});
+            }
+        }
+
+        function stopBonusYoutube() {
+            if (audioMupRegurgita) {
+                audioMupRegurgita.pause();
+                audioMupRegurgita.currentTime = 0;
+            }
+        }
+
+        btnIos2009Toggle.addEventListener('click', () => {
+            ios2009Playing = !ios2009Playing;
+            btnIos2009Toggle.textContent = ios2009Playing ? '⏸ Pausar' : '▶ Reanudar';
+            if (ios2009Playing) {
+                startIos2009Timer();
+            } else if (ios2009Timer) {
+                clearInterval(ios2009Timer);
+                ios2009Timer = null;
+            }
+        });
+
+        document.getElementById('btnContinueRun').addEventListener('click', closeMilestonePanelAndResume);
+        document.getElementById('btnContinueRunBottom').addEventListener('click', () => {
+            completedBanner.classList.add('hidden');
+            offlineMessageSection.classList.remove('hidden');
+            yearObstacle = null;
+            player.x = 52;
+            player.y = GROUND_Y - player.height;
+            player.vy = 0;
+            player.grounded = true;
+            runnerState = 'COMPLETED';
+            updateTimelineHud();
+        });
+
+        function startBonusRun(e) {
+            if (e) {
+                e.preventDefault();
+                e.stopPropagation();
+            }
+            ensureAudio();
+            stopAllMilestoneMedia();
+            hideAllMilestoneBodies();
+            milestonePanel.classList.add('hidden');
+            completedBanner.classList.add('hidden');
+            offlineMessageSection.classList.remove('hidden');
+
+            bonusModeActive = true;
+            yearObstacle = null;
+            player.x = 52;
+            player.crashed = false;
+            player.y = GROUND_Y - player.height;
+            player.vy = 0;
+            player.grounded = true;
+            runnerState = 'RUNNING';
+            spawnNextYearObstacle();
+            updateTimelineHud();
+            playDinoBeep(587.33, 0.08, 'square', 0.04);
+        }
+
+        const btnBonusTrack = document.getElementById('btnBonusTrack');
+        if (btnBonusTrack) {
+            btnBonusTrack.addEventListener('click', startBonusRun);
+        }
+
+        function restartFullTimeline(e) {
+            if (e) {
+                e.preventDefault();
+                e.stopPropagation();
+            }
+            ensureAudio();
+            stopAllMilestoneMedia();
+            hideAllMilestoneBodies();
+            milestonePanel.classList.add('hidden');
+            completedBanner.classList.add('hidden');
+            offlineMessageSection.classList.remove('hidden');
+
+            bonusModeActive = false;
+            currentMilestoneIdx = 0;
+            runDistance = 0;
+            yearObstacle = null;
+            player.x = 52;
+            player.crashed = false;
+            player.y = GROUND_Y - player.height;
+            player.vy = 0;
+            player.grounded = true;
+            runnerState = 'RUNNING';
+            spawnNextYearObstacle();
+            updateTimelineHud();
+            playDinoBeep(523.25, 0.08, 'square', 0.04);
+        }
+
+        document.getElementById('btnRestartTimeline').addEventListener('click', restartFullTimeline);
+
+        /**
+         * ============================================================================
+         * 2. EMULADOR SINCLAIR ZX81 (HITO 1981 - JUEGO DE ESQUÍ DE LA 'H')
+         * ============================================================================
+         */
+        const ZX81_FONT = {
+            ' ': [0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00],
+            '0': [0x3C,0x46,0x4A,0x52,0x62,0x42,0x3C,0x00],
+            '1': [0x18,0x28,0x08,0x08,0x08,0x08,0x3E,0x00],
+            '2': [0x3C,0x42,0x02,0x3C,0x40,0x40,0x7E,0x00],
+            '3': [0x3C,0x42,0x02,0x1C,0x02,0x42,0x3C,0x00],
+            '4': [0x08,0x18,0x28,0x48,0x7E,0x08,0x08,0x00],
+            '5': [0x7E,0x40,0x7C,0x02,0x02,0x42,0x3C,0x00],
+            '6': [0x3C,0x40,0x7C,0x42,0x42,0x42,0x3C,0x00],
+            '7': [0x7E,0x02,0x04,0x08,0x10,0x10,0x10,0x00],
+            '8': [0x3C,0x42,0x42,0x3C,0x42,0x42,0x3C,0x00],
+            '9': [0x3C,0x42,0x42,0x3E,0x02,0x42,0x3C,0x00],
+            'A': [0x3C,0x42,0x42,0x7E,0x42,0x42,0x42,0x00],
+            'B': [0x7C,0x42,0x42,0x7C,0x42,0x42,0x7C,0x00],
+            'C': [0x3C,0x42,0x40,0x40,0x40,0x42,0x3C,0x00],
+            'D': [0x78,0x44,0x42,0x42,0x42,0x44,0x78,0x00],
+            'E': [0x7E,0x40,0x40,0x7C,0x40,0x40,0x7E,0x00],
+            'F': [0x7E,0x40,0x40,0x7C,0x40,0x40,0x40,0x00],
+            'G': [0x3C,0x42,0x40,0x4E,0x42,0x42,0x3C,0x00],
+            'H': [0x42,0x42,0x42,0x7E,0x42,0x42,0x42,0x00],
+            'I': [0x3E,0x08,0x08,0x08,0x08,0x08,0x3E,0x00],
+            'J': [0x02,0x02,0x02,0x02,0x42,0x42,0x3C,0x00],
+            'K': [0x44,0x48,0x50,0x60,0x50,0x48,0x44,0x00],
+            'L': [0x40,0x40,0x40,0x40,0x40,0x40,0x7E,0x00],
+            'M': [0x42,0x66,0x5A,0x42,0x42,0x42,0x42,0x00],
+            'N': [0x42,0x62,0x52,0x4A,0x46,0x42,0x42,0x00],
+            'O': [0x3C,0x42,0x42,0x42,0x42,0x42,0x3C,0x00],
+            'P': [0x7C,0x42,0x42,0x7C,0x40,0x40,0x40,0x00],
+            'Q': [0x3C,0x42,0x42,0x42,0x4A,0x44,0x3A,0x00],
+            'R': [0x7C,0x42,0x42,0x7C,0x48,0x44,0x42,0x00],
+            'S': [0x3C,0x42,0x40,0x3C,0x02,0x42,0x3C,0x00],
+            'T': [0x7E,0x08,0x08,0x08,0x08,0x08,0x08,0x00],
+            'U': [0x42,0x42,0x42,0x42,0x42,0x42,0x3C,0x00],
+            'V': [0x42,0x42,0x42,0x42,0x42,0x24,0x18,0x00],
+            'W': [0x42,0x42,0x42,0x42,0x5A,0x66,0x42,0x00],
+            'X': [0x42,0x24,0x18,0x18,0x24,0x42,0x42,0x00],
+            'Y': [0x44,0x44,0x28,0x10,0x10,0x10,0x10,0x00],
+            'Z': [0x7E,0x04,0x08,0x10,0x20,0x40,0x7E,0x00],
+            '*': [0x00,0x24,0x18,0x7E,0x18,0x24,0x00,0x00],
+            '#': [0x24,0x7E,0x24,0x24,0x7E,0x24,0x00,0x00],
+            ':': [0x00,0x00,0x18,0x18,0x00,0x18,0x18,0x00],
+            '/': [0x00,0x02,0x04,0x08,0x10,0x20,0x40,0x00],
+            '-': [0x00,0x00,0x00,0x7E,0x00,0x00,0x00,0x00],
+            '!': [0x18,0x18,0x18,0x18,0x00,0x00,0x18,0x00],
+            '.': [0x00,0x00,0x00,0x00,0x00,0x18,0x18,0x00],
+            '(': [0x08,0x10,0x20,0x20,0x20,0x10,0x08,0x00],
+            ')': [0x20,0x10,0x08,0x08,0x08,0x10,0x20,0x00],
+            '<': [0x04,0x08,0x10,0x20,0x10,0x08,0x04,0x00],
+            '>': [0x20,0x10,0x08,0x04,0x08,0x10,0x20,0x00]
+        };
+
+        const ZX_COLS = 32;
+        const ZX_ROWS = 24;
+        const ZX_CHAR_W = 8;
+        const ZX_CHAR_H = 8;
+        const ZX_BORDER_X = 24;
+        const ZX_BORDER_Y = 16;
+        const ZX_LOGICAL_W = ZX_COLS * ZX_CHAR_W + ZX_BORDER_X * 2;
+        const ZX_LOGICAL_H = ZX_ROWS * ZX_CHAR_H + ZX_BORDER_Y * 2;
+        const ZX_BG = '#d4d4d4';
+        const ZX_INK = '#111111';
+        const SKIER_ROW = 11;
+
+        const zxCanvas = document.getElementById('zxCanvas');
+        const zCtx = zxCanvas.getContext('2d');
+        zxCanvas.width = ZX_LOGICAL_W;
+        zxCanvas.height = ZX_LOGICAL_H;
+
+        let vram = Array.from({ length: ZX_ROWS }, () =>
+            Array.from({ length: ZX_COLS }, () => ({ ch: ' ', inv: false }))
+        );
+
+        let zxState = 'IDLE'; // 'IDLE' | 'TITLE' | 'PLAYING' | 'GAMEOVER'
+        let skierX = 15;
+        let zxScore = 0;
+        let zxHighScore = 0;
+        let treeDensity = 2;
+        let zxTickMs = 155;
+        let zxLastTick = 0;
+        let zxLastBlink = 0;
+        let zxCursorBlink = true;
+
+        function zxTone(freq, dur, type = 'square', vol = 0.05) {
+            if (!zxSoundEnabled) return;
+            playDinoBeep(freq, dur, type, vol);
+        }
+
+        function zxCls() {
+            for (let r = 0; r < ZX_ROWS; r++) {
+                for (let c = 0; c < ZX_COLS; c++) {
+                    vram[r][c] = { ch: ' ', inv: false };
+                }
+            }
+        }
+
+        function zxPrintAt(row, col, text, inverse = false) {
+            const str = String(text).toUpperCase();
+            for (let i = 0; i < str.length; i++) {
+                const targetCol = col + i;
+                if (row >= 0 && row < ZX_ROWS && targetCol >= 0 && targetCol < ZX_COLS) {
+                    vram[row][targetCol] = { ch: str[i], inv: inverse };
+                }
+            }
+        }
+
+        function zxScroll() {
+            for (let r = 1; r < 21; r++) {
+                for (let c = 0; c < ZX_COLS; c++) {
+                    vram[r][c] = { ...vram[r + 1][c] };
+                }
+            }
+            for (let c = 0; c < ZX_COLS; c++) {
+                vram[21][c] = { ch: ' ', inv: false };
+            }
+        }
+
+        function zxRenderScreen() {
+            zCtx.fillStyle = ZX_BG;
+            zCtx.fillRect(0, 0, ZX_LOGICAL_W, ZX_LOGICAL_H);
+
+            for (let r = 0; r < ZX_ROWS; r++) {
+                for (let c = 0; c < ZX_COLS; c++) {
+                    const cell = vram[r][c];
+                    const glyph = ZX81_FONT[cell.ch] || ZX81_FONT[' '];
+                    const baseX = ZX_BORDER_X + c * ZX_CHAR_W;
+                    const baseY = ZX_BORDER_Y + r * ZX_CHAR_H;
+
+                    if (cell.inv) {
+                        zCtx.fillStyle = ZX_INK;
+                        zCtx.fillRect(baseX, baseY, ZX_CHAR_W, ZX_CHAR_H);
+                    }
+
+                    zCtx.fillStyle = cell.inv ? ZX_BG : ZX_INK;
+                    for (let py = 0; py < 8; py++) {
+                        const rowBits = glyph[py];
+                        if (!rowBits) continue;
+                        for (let px = 0; px < 8; px++) {
+                            if (rowBits & (0x80 >> px)) {
+                                zCtx.fillRect(baseX + px, baseY + py, 1, 1);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        function zxShowTitleScreen() {
+            zxState = 'TITLE';
+            zxCls();
+            zxPrintAt(2, 5, 'SINCLAIR ZX81 (1982)', true);
+            zxPrintAt(4, 7, '** ESQUI CENITAL **', false);
+            zxPrintAt(6, 4, 'ESQUIVA LOS ARBOLES (*)', false);
+            zxPrintAt(9, 10, '*           *', false);
+            zxPrintAt(11, 8, '*      H      *', false);
+            zxPrintAt(13, 12, '*       *', false);
+            zxPrintAt(17, 3, 'CONTROLES: <- / ->  5 / 8', false);
+            zxPrintAt(19, 6, 'PULSA RUN PARA JUGAR', true);
+            zxPrintAt(23, 0, '0/0 ', false);
+            zxPrintAt(23, 3, 'K', true);
+            zxRenderScreen();
+        }
+
+        function zxDrawHud() {
+            zxPrintAt(0, 0, '                                ', true);
+            zxPrintAt(0, 1, `PUNTOS:${zxScore}`, true);
+            zxPrintAt(0, 18, `RECORD:${zxHighScore}`, true);
+        }
+
+        function zxStartGame() {
+            ensureAudio();
+            zxTone(523.25, 0.06, 'square', 0.05);
+            setTimeout(() => zxTone(783.99, 0.1, 'square', 0.05), 70);
+            zxState = 'PLAYING';
+            skierX = 15;
+            zxScore = 0;
+            treeDensity = 2;
+            zxTickMs = 155;
+            zxLastTick = performance.now();
+
+            zxCls();
+            zxDrawHud();
+            zxPrintAt(SKIER_ROW, skierX, 'H', false);
+            zxRenderScreen();
+        }
+
+        function zxMoveSkier(dx) {
+            if (zxState !== 'PLAYING') return;
+            const nextX = skierX + dx;
+            if (nextX < 1 || nextX > 30) return;
+
+            zxPrintAt(SKIER_ROW, skierX, ' ', false);
+            skierX = nextX;
+
+            if (vram[SKIER_ROW][skierX].ch === '*') {
+                zxTriggerGameOver();
+                return;
+            }
+
+            zxPrintAt(SKIER_ROW, skierX, 'H', false);
+            zxTone(950, 0.02, 'square', 0.03);
+            zxRenderScreen();
+        }
+
+        function zxStepGame() {
+            zxPrintAt(SKIER_ROW, skierX, ' ', false);
+            zxScroll();
+
+            for (let i = 0; i < treeDensity; i++) {
+                const treeX = Math.floor(Math.random() * 30) + 1;
+                zxPrintAt(21, treeX, '*', false);
+            }
+
+            if (vram[SKIER_ROW][skierX].ch === '*') {
+                zxTriggerGameOver();
+                return;
+            }
+
+            zxPrintAt(SKIER_ROW, skierX, 'H', false);
+            zxScore++;
+            if (zxScore > zxHighScore) zxHighScore = zxScore;
+
+            if (zxScore % 45 === 0 && treeDensity < 6) treeDensity++;
+            if (zxScore % 15 === 0 && zxTickMs > 68) zxTickMs -= 4;
+
+            zxDrawHud();
+            zxTone(140 + (zxScore % 4) * 15, 0.015, 'triangle', 0.02);
+            zxRenderScreen();
+        }
+
+        function zxTriggerGameOver() {
+            zxState = 'GAMEOVER';
+            zxTone(110, 0.22, 'sawtooth', 0.09);
+            setTimeout(() => zxTone(75, 0.3, 'sawtooth', 0.09), 100);
+            zxPrintAt(SKIER_ROW, skierX, '#', true);
+            zxDrawHud();
+
+            zxPrintAt(4, 6, '                    ', true);
+            zxPrintAt(5, 6, '  FIN DEL DESCENSO  ', true);
+            zxPrintAt(6, 6, '                    ', true);
+            zxPrintAt(8, 5, `PUNTUACION: ${zxScore}`, false);
+            zxPrintAt(15, 4, 'PULSA RUN PARA REPETIR', false);
+            zxPrintAt(23, 0, '0/290 ', false);
+            zxPrintAt(23, 6, 'K', true);
+            zxRenderScreen();
+        }
+
+        function zxMainLoop(timestamp) {
+            if (zxState === 'TITLE' || zxState === 'GAMEOVER') {
+                if (timestamp - zxLastBlink > 420) {
+                    zxCursorBlink = !zxCursorBlink;
+                    zxLastBlink = timestamp;
+                    const col = zxState === 'TITLE' ? 3 : 6;
+                    zxPrintAt(23, col, 'K', zxCursorBlink);
+                    zxRenderScreen();
+                }
+            } else if (zxState === 'PLAYING') {
+                if (timestamp - zxLastTick >= zxTickMs) {
+                    zxLastTick = timestamp;
+                    zxStepGame();
+                }
+            }
+            requestAnimationFrame(zxMainLoop);
+        }
+
+        const btnZxLeft = document.getElementById('btnZxLeft');
+        const btnZxRight = document.getElementById('btnZxRight');
+        const btnZxRun = document.getElementById('btnZxRun');
+
+        function zxPressVisual(btn) {
+            btn.classList.add('pressed');
+            setTimeout(() => btn.classList.remove('pressed'), 120);
+        }
+
+        let zxHoldInterval = null;
+        function zxStartHold(dx, btn) {
+            ensureAudio();
+            zxPressVisual(btn);
+            if (zxState === 'PLAYING') {
+                zxMoveSkier(dx);
+                clearInterval(zxHoldInterval);
+                zxHoldInterval = setInterval(() => {
+                    if (zxState === 'PLAYING') zxMoveSkier(dx);
+                }, 115);
+            }
+        }
+        function zxStopHold() {
+            clearInterval(zxHoldInterval);
+            zxHoldInterval = null;
+        }
+
+        btnZxLeft.addEventListener('pointerdown', (e) => { e.preventDefault(); zxStartHold(-1, btnZxLeft); });
+        btnZxRight.addEventListener('pointerdown', (e) => { e.preventDefault(); zxStartHold(1, btnZxRight); });
+        window.addEventListener('pointerup', zxStopHold);
+        window.addEventListener('pointercancel', zxStopHold);
+
+        btnZxRun.addEventListener('click', () => {
+            zxPressVisual(btnZxRun);
+            zxStartGame();
+        });
+
+        document.getElementById('btnZxSound').addEventListener('click', () => {
+            zxSoundEnabled = !zxSoundEnabled;
+            document.getElementById('zxSoundIcon').textContent = zxSoundEnabled ? '🔊' : '🔇';
+        });
+
+        const basicModal = document.getElementById('basicModal');
+        document.getElementById('btnZxBasic').addEventListener('click', () => {
+            basicModal.classList.remove('hidden');
+            basicModal.classList.add('flex');
+        });
+        function closeBasicModal() {
+            basicModal.classList.add('hidden');
+            basicModal.classList.remove('flex');
+            document.getElementById('copyFeedback').textContent = '';
+        }
+        document.getElementById('btnCloseBasic').addEventListener('click', closeBasicModal);
+        document.getElementById('btnCloseBasic2').addEventListener('click', closeBasicModal);
+        basicModal.addEventListener('click', (e) => {
+            if (e.target === basicModal) closeBasicModal();
+        });
+        document.getElementById('btnCopyBasic').addEventListener('click', () => {
+            const text = document.getElementById('basicCodeBlock').innerText;
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            document.body.appendChild(ta);
+            ta.select();
+            try {
+                document.execCommand('copy');
+                document.getElementById('copyFeedback').textContent = '✓ ¡Listado BASIC copiado!';
+            } catch (e) {
+                document.getElementById('copyFeedback').textContent = 'Selecciona y copia manualmente.';
+            }
+            document.body.removeChild(ta);
+        });
+
+        /**
+         * ============================================================================
+         * 3. EMULADOR ZX SPECTRUM 48K (HITO 1985 - CARGA CINTA + JUEGO "SNOPPY")
+         * ============================================================================
+         */
+        const specCanvas = document.getElementById('specCanvas');
+        const sCtx = specCanvas.getContext('2d');
+        const SPEC_W = 304; // 24 borde + 256 pantalla + 24 borde
+        const SPEC_H = 224; // 16 borde + 192 pantalla + 16 borde
+        specCanvas.width = SPEC_W;
+        specCanvas.height = SPEC_H;
+
+        let specState = 'IDLE'; // 'IDLE' | 'LOADING' | 'PLAYING' | 'GAMEOVER'
+        let specSoundEnabled = true;
+        let specLoadStart = 0;
+        let specToneTimer = null;
+        let specScore = 0;
+        let specHighScore = 0;
+        let specAudioNodes = null;
+        // Snoopy fiel a la imagen de referencia mirando hacia la derecha con pistola azul
+        // W: blanco, K: contorno/oreja/nariz/ojos oscuros, R: collar rojo, B: pistola azul (#00D7FF)
+        const SNOOPY_SPRITE = [
+            "...........KKKKKK...........................",
+            ".........KKWWWWWWKK.........................",
+            "........KWWWWWWWWWWK........................",
+            ".......KWWWWWWKWWWWWK.......................",
+            ".......KWWWWWWWWWWWWWK......................",
+            "......KWWWWWWKWWKWWWWWK.....................",
+            "......KWWWWWWKWWKWWWWWKKKKKK................",
+            ".....KKKWWWWWKKKKWWWWWWWWWWWKK..............",
+            "....KKKKWWWWWWWWWWWWWWWWWWWWWWKK............",
+            "...KKKKKWWWWWWWWWWWWWWWWWWWWWWWWKK..........",
+            "...KKKKKWWWWWWWWWWWWWWWWWWWWWWWWKKK.........",
+            "..KKKKKKWWWWWWWWWWWWWWWWWWWWWWWWWKKK........",
+            "..KKKKKKWWWWWWWWWWWWWWWWWWWWWWWWWKKK........",
+            "..KKKKKKWWWWWWWWKWWWWWWWWWWWWWWWWKK.........",
+            "..KKKKKKWWWWWWWWWKWWWWWWWWWWWWWWKK..........",
+            "...KKKKKWWWWWWWWWWKKKKWWWWWWWWKK............",
+            "....KKKKWWWWWWWWWWWWWWKKKKKKKK..............",
+            ".....KKKWWWWWWWWWWWWWKK.....................",
+            ".......KKWWWWWWWWWWKK.......................",
+            ".........RRRRRRRRRR.........................",
+            "........KWWWWWWWWWWK........................",
+            ".......KWWWWWWWWWWWWK.......................",
+            "......KWWWWWWWWWWWWWWK......................",
+            ".....KWWWWWWWWWWWWWWWWK.....................",
+            ".....KWWWWWWWWWWWWWWWWWK....................",
+            "....KWWWWWWWWWWWWWWWWWWWK......BBBBBBBB.....",
+            "....KWWWWWWWWWWWWWWWWWWWWK...BBBBBBBBBBB....",
+            "....KWWWWWWWWWWWWWWWWWWWWWKKKKBBBBBBBBBBB...",
+            "....KWWWWWWWWWWWWWWWWWWWWWWWWKBBBB..........",
+            "....KWWWWWWWWWWWWWWWWWWWWWWWK.BBBB..........",
+            "....KWWWWWWWWWWWWWWWWWWWWWWK................",
+            "...KKKWWWWWWWWWWWWWWWWWWWWK.................",
+            ".KKWWKKWWWWWWWWWWWWWWWWWWK..................",
+            "KWWWWKKWWWWWWWWWWWWWWWWWK...................",
+            ".KKKK..KWWWWWWWWWWWWWWWK....................",
+            "........KWWWWWWWWWWWWWK.....................",
+            "........KWWWWWWKWWWWWWK.....................",
+            "........KWWWWWWKWWWWWWKK....................",
+            "........KWWWWWWKWWWWWWWWKK..................",
+            ".......KKWWWWWWKWWWWWWWWWWKK................",
+            "......KWWWWWWWWKWWWWWWWWWWWWK...............",
+            ".....KWWWWWWKWWKWWWWWWKWWWWWWK..............",
+            ".....KKKKKKKKKKKKKKKKKKKKKKKKK.............."
+        ];
+
+        // Pajarito amigo (Woodstock) amarillo con cresta, pico hacia la izquierda y ala animada
+        const BIRD_SPRITES = [
+            [
+                ".....Y.Y.Y....",
+                "......YYY.....",
+                "....YYYYYYY...",
+                "..YYYYKYYYYY..",
+                "YYYYYYYYYYYY..",
+                "..YYYYYYYWYY..",
+                "....YYYYWWYY.Y",
+                ".....YYYYYYY.Y",
+                "......YYYYY...",
+                ".....Y..Y.....",
+                "....YY..YY...."
+            ],
+            [
+                ".....Y.Y.Y....",
+                "......YYY.....",
+                "....YYYYYYY...",
+                "..YYYYKYYYYY..",
+                "YYYYYYYYYYYY..",
+                "..YYYYYYYYYY..",
+                "....YYYYYYYY.Y",
+                ".....YYYWWYY.Y",
+                "......YYWWY...",
+                ".....Y..Y.....",
+                "....YY..YY...."
+            ]
+        ];
+
+        function drawColoredPixelMatrix(ctx, matrix, startX, startY, scale, palette) {
+            for (let r = 0; r < matrix.length; r++) {
+                const row = matrix[r];
+                for (let c = 0; c < row.length; c++) {
+                    const ch = row[c];
+                    if (palette[ch]) {
+                        ctx.fillStyle = palette[ch];
+                        ctx.fillRect(
+                            Math.round(startX + c * scale),
+                            Math.round(startY + r * scale),
+                            scale,
+                            scale
+                        );
+                    }
+                }
+            }
+        }
+
+        const snoopy = {
+            x: 30,
+            y: 92,
+            w: 44,
+            h: 43,
+            gunOffsetX: 41,
+            gunOffsetY: 27,
+            speed: 3.2,
+            moveUp: false,
+            moveDown: false,
+            cooldown: 0
+        };
+
+        let specClouds = [];
+        let specBirds = [];
+        let specFrame = 0;
+
+        function specTone(freq, dur, type = 'square', vol = 0.04) {
+            if (!specSoundEnabled) return;
+            playDinoBeep(freq, dur, type, vol);
+        }
+
+        function specStopAll() {
+            specState = 'IDLE';
+            if (specToneTimer) {
+                clearInterval(specToneTimer);
+                specToneTimer = null;
+            }
+            if (specAudioNodes) {
+                try {
+                    specAudioNodes.osc.stop();
+                    specAudioNodes.lfo.stop();
+                } catch (e) {}
+                specAudioNodes = null;
+            }
+        }
+
+        function specStartTapeLoad() {
+            specStopAll();
+            ensureAudio();
+            specState = 'LOADING';
+            specLoadStart = performance.now();
+
+            // Síntesis fiel de cinta ZX Spectrum: tono guía continuo (807 Hz) + modulación de datos (1700–2250 Hz)
+            if (specSoundEnabled && sharedAudioCtx) {
+                try {
+                    const osc = sharedAudioCtx.createOscillator();
+                    const lfo = sharedAudioCtx.createOscillator();
+                    const lfoGain = sharedAudioCtx.createGain();
+                    const mainGain = sharedAudioCtx.createGain();
+
+                    osc.type = 'square';
+                    osc.frequency.setValueAtTime(807, sharedAudioCtx.currentTime);
+
+                    lfo.type = 'square';
+                    lfo.frequency.setValueAtTime(18, sharedAudioCtx.currentTime);
+                    lfoGain.gain.setValueAtTime(0, sharedAudioCtx.currentTime);
+
+                    mainGain.gain.setValueAtTime(0.035, sharedAudioCtx.currentTime);
+
+                    lfo.connect(lfoGain);
+                    lfoGain.connect(osc.frequency);
+                    osc.connect(mainGain);
+                    mainGain.connect(sharedAudioCtx.destination);
+
+                    osc.start();
+                    lfo.start();
+                    specAudioNodes = { osc, lfo, lfoGain, mainGain };
+
+                    specToneTimer = setInterval(() => {
+                        if (specState !== 'LOADING' || !specAudioNodes || !sharedAudioCtx) return;
+                        const elapsed = performance.now() - specLoadStart;
+                        const now = sharedAudioCtx.currentTime;
+                        if (elapsed < 1150) {
+                            // Tono guía estable (rojo / cian en borde)
+                            specAudioNodes.osc.frequency.setValueAtTime(807, now);
+                            specAudioNodes.lfoGain.gain.setValueAtTime(0, now);
+                        } else if (elapsed < 1260) {
+                            // Breve pausa de sincronismo antes del bloque de datos
+                            specAudioNodes.mainGain.gain.setValueAtTime(0.001, now);
+                        } else {
+                            // Ráfaga de datos FSK rápida (azul / amarillo vibrando en borde)
+                            specAudioNodes.mainGain.gain.setValueAtTime(0.038, now);
+                            const baseF = Math.random() > 0.5 ? 1720 : 2180;
+                            specAudioNodes.osc.frequency.setValueAtTime(baseF, now);
+                            specAudioNodes.lfo.frequency.setValueAtTime(38 + Math.random() * 45, now);
+                            specAudioNodes.lfoGain.gain.setValueAtTime(420, now);
+                        }
+                    }, 35);
+                } catch (e) {}
+            }
+        }
+
+        function specStartGame() {
+            if (specToneTimer) {
+                clearInterval(specToneTimer);
+                specToneTimer = null;
+            }
+            if (specAudioNodes) {
+                try {
+                    specAudioNodes.osc.stop();
+                    specAudioNodes.lfo.stop();
+                } catch (e) {}
+                specAudioNodes = null;
+            }
+            specState = 'PLAYING';
+            specScore = 0;
+            snoopy.y = 96;
+            snoopy.cooldown = 0;
+            specClouds = [];
+            specBirds = [];
+            specFrame = 0;
+            specTone(660, 0.08, 'square', 0.05);
+        }
+
+        function specFireCloud() {
+            if (specState === 'LOADING' || specState === 'GAMEOVER') {
+                specStartGame();
+                return;
+            }
+            if (specState !== 'PLAYING' || snoopy.cooldown > 0) return;
+
+            snoopy.cooldown = 14;
+            specClouds.push({
+                x: snoopy.x + snoopy.gunOffsetX,
+                y: snoopy.y + snoopy.gunOffsetY,
+                vx: 5.2
+            });
+            specTone(920, 0.045, 'square', 0.045);
+        }
+
+        function updateSpectrum(ts) {
+            if (specState === 'LOADING') {
+                if (ts - specLoadStart >= 2700) {
+                    specStartGame();
+                }
+                return;
+            }
+
+            if (specState !== 'PLAYING') return;
+
+            specFrame++;
+            if (snoopy.cooldown > 0) snoopy.cooldown--;
+
+            if (snoopy.moveUp) snoopy.y = Math.max(38, snoopy.y - snoopy.speed);
+            if (snoopy.moveDown) snoopy.y = Math.min(SPEC_H - 18 - snoopy.h, snoopy.y + snoopy.speed);
+
+            // Generar pajaritos de derecha a izquierda
+            const spawnRate = Math.max(34, 72 - Math.floor(specScore / 30) * 4);
+            if (specFrame % spawnRate === 0) {
+                specBirds.push({
+                    x: SPEC_W - 28,
+                    y: 42 + Math.random() * (SPEC_H - 82),
+                    vx: 1.9 + Math.min(2.4, specScore / 150) + Math.random() * 0.7,
+                    w: 28,
+                    h: 22
+                });
+            }
+
+            // Mover nubecitas azules
+            for (let i = specClouds.length - 1; i >= 0; i--) {
+                specClouds[i].x += specClouds[i].vx;
+                if (specClouds[i].x > SPEC_W - 20) {
+                    specClouds.splice(i, 1);
+                }
+            }
+
+            // Mover pajaritos y comprobar impactos
+            for (let i = specBirds.length - 1; i >= 0; i--) {
+                const b = specBirds[i];
+                b.x -= b.vx;
+
+                // Impacto con nubecita azul (+10 puntos)
+                let hitByCloud = false;
+                for (let j = specClouds.length - 1; j >= 0; j--) {
+                    const c = specClouds[j];
+                    if (
+                        c.x + 14 > b.x &&
+                        c.x - 4 < b.x + b.w &&
+                        c.y + 8 > b.y &&
+                        c.y - 8 < b.y + b.h
+                    ) {
+                        specClouds.splice(j, 1);
+                        specBirds.splice(i, 1);
+                        specScore += 10;
+                        if (specScore > specHighScore) specHighScore = specScore;
+                        specTone(1180, 0.06, 'square', 0.05);
+                        hitByCloud = true;
+                        break;
+                    }
+                }
+                if (hitByCloud) continue;
+
+                // Choque de pajarito contra Snoopy -> Fin de partida
+                if (
+                    b.x < snoopy.x + snoopy.w - 6 &&
+                    b.x + b.w > snoopy.x + 4 &&
+                    b.y < snoopy.y + snoopy.h - 4 &&
+                    b.y + b.h > snoopy.y + 4
+                ) {
+                    specState = 'GAMEOVER';
+                    specTone(140, 0.25, 'sawtooth', 0.08);
+                    return;
+                }
+
+                if (b.x < 18) {
+                    specBirds.splice(i, 1);
+                }
+            }
+        }
+
+        function renderSpectrum(ts) {
+            if (specState === 'IDLE') return;
+
+            if (specState === 'LOADING') {
+                const elapsed = ts - specLoadStart;
+                const isHeaderTone = elapsed < 1150;
+                const isSyncPause = elapsed >= 1150 && elapsed < 1260;
+
+                // Barras horizontales reales del ZX Spectrum vibrando en el borde
+                let y = 0;
+                while (y < SPEC_H) {
+                    if (isHeaderTone) {
+                        // Franjas anchas rojo (#D70000) y cian (#00D7D7) oscilando suavemente
+                        const bandH = 10;
+                        const phase = Math.floor((y + ts * 0.14) / bandH) % 2 === 0;
+                        sCtx.fillStyle = phase ? '#D70000' : '#00D7D7';
+                        sCtx.fillRect(0, y, SPEC_W, bandH);
+                        y += bandH;
+                    } else if (isSyncPause) {
+                        sCtx.fillStyle = '#00D7D7';
+                        sCtx.fillRect(0, y, SPEC_W, 4);
+                        y += 4;
+                    } else {
+                        // Rayas finas de grosor variable azul (#0000D7) y amarillo (#D7D700) vibrando rápido
+                        const bitH = ((Math.sin(y * 0.9 + ts * 0.35) + Math.cos(y * 2.3 - ts * 0.5)) > 0) ? 2 : 4;
+                        const isBlue = ((Math.floor(y * 1.3 + ts * 0.48) ^ (y >> 1)) & 1) === 0;
+                        sCtx.fillStyle = isBlue ? '#0000D7' : '#D7D700';
+                        sCtx.fillRect(0, y, SPEC_W, bitH);
+                        y += bitH;
+                    }
+                }
+
+                // Pantalla interior gris claro Spectrum (sin barra azul ficticia)
+                sCtx.fillStyle = '#D7D7D7';
+                sCtx.fillRect(24, 16, 256, 192);
+
+                sCtx.fillStyle = '#000000';
+                sCtx.font = '8px "Press Start 2P", monospace';
+                sCtx.textAlign = 'left';
+                sCtx.fillText('Program: SNOPPY', 34, 42);
+                if (!isHeaderTone) {
+                    sCtx.fillText('Bytes: 1985', 34, 58);
+                }
+                return;
+            }
+
+            // Pantalla negra pura del juego Snoppy (sin menús)
+            sCtx.fillStyle = '#000000';
+            sCtx.fillRect(0, 0, SPEC_W, SPEC_H);
+
+            // Marcador grande arriba
+            sCtx.fillStyle = '#FFFFFF';
+            sCtx.font = '14px "Press Start 2P", monospace';
+            sCtx.textAlign = 'left';
+            sCtx.fillText(String(specScore).padStart(5, '0'), 28, 30);
+
+            sCtx.fillStyle = '#00D7D7';
+            sCtx.font = '9px "Press Start 2P", monospace';
+            sCtx.textAlign = 'right';
+            sCtx.fillText(`HI:${String(specHighScore).padStart(5, '0')}`, SPEC_W - 26, 28);
+            // Snoopy con oreja/nariz negra, collar rojo y pistola azul mirando a la derecha
+            drawColoredPixelMatrix(sCtx, SNOOPY_SPRITE, snoopy.x, snoopy.y, 1, {
+                W: '#FFFFFF',
+                K: '#26262B',
+                R: '#FF1E1E',
+                B: '#00D7FF'
+            });
+
+            // Nubecitas azules disparadas
+            specClouds.forEach(c => {
+                sCtx.fillStyle = '#00D7FF';
+                sCtx.fillRect(Math.round(c.x), Math.round(c.y - 3), 12, 6);
+                sCtx.fillRect(Math.round(c.x + 2), Math.round(c.y - 5), 8, 10);
+            });
+
+            // Pajaritos amarillos (Woodstock) con cresta, pico y ala animada
+            const birdWing = Math.floor(specFrame / 6) % 2;
+            specBirds.forEach(b => {
+                drawColoredPixelMatrix(sCtx, BIRD_SPRITES[birdWing], b.x, b.y, 2, {
+                    Y: '#FFFF00',
+                    K: '#000000',
+                    W: '#D7D700'
+                });
+            });
+
+            if (specState === 'GAMEOVER') {
+                sCtx.fillStyle = 'rgba(0,0,0,0.75)';
+                sCtx.fillRect(46, 86, SPEC_W - 92, 54);
+                sCtx.strokeStyle = '#FFFFFF';
+                sCtx.lineWidth = 2;
+                sCtx.strokeRect(46, 86, SPEC_W - 92, 54);
+
+                sCtx.fillStyle = '#FFFFFF';
+                sCtx.font = '11px "Press Start 2P", monospace';
+                sCtx.textAlign = 'center';
+                sCtx.fillText('FIN PARTIDA', SPEC_W / 2, 108);
+                sCtx.fillStyle = '#00D7FF';
+                sCtx.font = '7px "Press Start 2P", monospace';
+                sCtx.fillText('ESPACIO PARA REPETIR', SPEC_W / 2, 126);
+            }
+        }
+
+        function specMainLoop(ts) {
+            updateSpectrum(ts);
+            renderSpectrum(ts);
+            requestAnimationFrame(specMainLoop);
+        }
+
+        const btnSpecUp = document.getElementById('btnSpecUp');
+        const btnSpecDown = document.getElementById('btnSpecDown');
+        const btnSpecFire = document.getElementById('btnSpecFire');
+
+        btnSpecUp.addEventListener('pointerdown', (e) => { e.preventDefault(); snoopy.moveUp = true; });
+        btnSpecUp.addEventListener('pointerup', () => { snoopy.moveUp = false; });
+        btnSpecUp.addEventListener('pointerleave', () => { snoopy.moveUp = false; });
+
+        btnSpecDown.addEventListener('pointerdown', (e) => { e.preventDefault(); snoopy.moveDown = true; });
+        btnSpecDown.addEventListener('pointerup', () => { snoopy.moveDown = false; });
+        btnSpecDown.addEventListener('pointerleave', () => { snoopy.moveDown = false; });
+
+        btnSpecFire.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            specFireCloud();
+        });
+
+        document.getElementById('btnSpecSound').addEventListener('click', () => {
+            specSoundEnabled = !specSoundEnabled;
+            document.getElementById('specSoundIcon').textContent = specSoundEnabled ? '🔊' : '🔇';
+        });
+
+        document.getElementById('btnSpecReload').addEventListener('click', () => {
+            specStartTapeLoad();
+        });
+
+        /**
+         * ============================================================================
+         * 4. REPRODUCTOR DE VÍDEO DEL HITO 1987 ("Ingeniero Informático")
+         * ============================================================================
+         */
+        const video1987Player = document.getElementById('video1987Player');
+        const video1987EmptyState = document.getElementById('video1987EmptyState');
+        const video1987FileName = document.getElementById('video1987FileName');
+        const inputVideo1987 = document.getElementById('inputVideo1987');
+
+        function playVideoWithAudioDefault(videoEl) {
+            videoEl.muted = false;
+            const playPromise = videoEl.play();
+            if (playPromise && typeof playPromise.catch === 'function') {
+                playPromise.catch(() => {
+                    // Respaldo si el navegador exige interacción previa para audio
+                    videoEl.muted = true;
+                    videoEl.play().catch(() => {});
+                });
+            }
+        }
+
+        function initVideo1987Milestone() {
+            video1987EmptyState.classList.add('hidden');
+            video1987Player.classList.remove('hidden');
+            if (!video1987Player.getAttribute('src')) {
+                video1987Player.src = './Saludo_1987.mp4';
+            }
+            video1987Player.currentTime = 0;
+            playVideoWithAudioDefault(video1987Player);
+        }
+
+        function pauseVideo1987() {
+            video1987Player.pause();
+        }
+
+        video1987Player.addEventListener('error', () => {
+            if (video1987Player.getAttribute('src') && video1987Player.getAttribute('src').startsWith('blob:')) {
+                return;
+            }
+            video1987Player.classList.add('hidden');
+            video1987EmptyState.classList.remove('hidden');
+        });
+
+        document.getElementById('btnSelectVideo1987').addEventListener('click', () => {
+            inputVideo1987.click();
+        });
+
+        inputVideo1987.addEventListener('change', (e) => {
+            if (e.target.files && e.target.files[0]) {
+                const file = e.target.files[0];
+                video1987Player.src = URL.createObjectURL(file);
+                video1987FileName.textContent = file.name;
+                video1987EmptyState.classList.add('hidden');
+                video1987Player.classList.remove('hidden');
+                video1987Player.play().catch(() => {});
+            }
+        });
+
+        document.getElementById('btnToggleMute1987').addEventListener('click', () => {
+            video1987Player.muted = !video1987Player.muted;
+        });
+
+        /**
+         * ============================================================================
+         * 5. REPRODUCTOR MULTI-CLIP DEL HITO 1995 ("BitaBit")
+         * ============================================================================
+         */
+        const BITABIT_CLIPS = [
+            { title: '1. Intro BitaBit', file: './Intro_BitaBit.mp4' },
+            { title: '2. Euskal Party 2 (Manuel)', file: './Euskal_Party_2_Manuel.mp4' },
+            { title: '3. Anatomía PC (Ángel)', file: './Anatomia_PC_Angel.mp4' },
+            { title: '4. Teleline', file: './Teleline.mp4' }
+        ];
+
+        const bitabitPlaylist = document.getElementById('bitabitPlaylist');
+        const video1995Player = document.getElementById('video1995Player');
+        const video1995FileName = document.getElementById('video1995FileName');
+        const bitabitTrackCounter = document.getElementById('bitabitTrackCounter');
+        let bitabitCurrentIdx = 0;
+
+        function selectBitabitClip(idx, autoplay = true) {
+            bitabitCurrentIdx = idx;
+            const clip = BITABIT_CLIPS[idx];
+            video1995Player.src = clip.file;
+            video1995FileName.textContent = clip.file;
+            bitabitTrackCounter.textContent = `CLIP ${idx + 1} / ${BITABIT_CLIPS.length}`;
+
+            bitabitPlaylist.innerHTML = '';
+            BITABIT_CLIPS.forEach((item, i) => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                const active = i === idx;
+                btn.className = active
+                    ? 'px-3 py-2 rounded-lg bg-cyan-500 text-zinc-950 font-semibold text-xs text-left flex items-center justify-between cursor-pointer transition'
+                    : 'px-3 py-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-300 text-xs text-left flex items-center justify-between cursor-pointer transition';
+                btn.innerHTML = `<span class="truncate">${item.title}</span><span>${active ? '▶' : ''}</span>`;
+                btn.addEventListener('click', () => selectBitabitClip(i, true));
+                bitabitPlaylist.appendChild(btn);
+            });
+
+            if (autoplay) {
+                playVideoWithAudioDefault(video1995Player);
+            }
+        }
+
+        function initBitabit1995Milestone() {
+            selectBitabitClip(0, true);
+        }
+
+        function pauseVideo1995() {
+            video1995Player.pause();
+        }
+
+        document.getElementById('btnToggleMute1995').addEventListener('click', () => {
+            video1995Player.muted = !video1995Player.muted;
+        });
+
+        document.getElementById('btnNextBitabit').addEventListener('click', () => {
+            selectBitabitClip((bitabitCurrentIdx + 1) % BITABIT_CLIPS.length, true);
+        });
+
+        /**
+         * ============================================================================
+         * 5B. PARADA 1995 ("Game40" - GALERÍA 1s + YOUTUBE + IMAGEN LATERAL FIJA)
+         * ============================================================================
+         */
+        const GAME40_IMAGES = [
+            './game401.jpg',
+            './game402.jpg',
+            './game403.jpg'
+        ];
+        const GAME40_YT_EMBED_URL = 'https://www.youtube.com/embed/E5iwx1-ZKgA?autoplay=1&start=0';
+
+        const game40SlideImg = document.getElementById('game40SlideImg');
+        const game40SlideBadge = document.getElementById('game40SlideBadge');
+        const game40FileLabel = document.getElementById('game40FileLabel');
+        const game40GalleryView = document.getElementById('game40GalleryView');
+        const game40YoutubeView = document.getElementById('game40YoutubeView');
+        const game40YoutubeIframe = document.getElementById('game40YoutubeIframe');
+        const btnGame40ModeGallery = document.getElementById('btnGame40ModeGallery');
+        const btnGame40ModeYoutube = document.getElementById('btnGame40ModeYoutube');
+
+        let game40Idx = 0;
+        let game40Timer = null;
+
+        function renderGame40Frame(idx) {
+            game40Idx = (idx + GAME40_IMAGES.length) % GAME40_IMAGES.length;
+            const file = GAME40_IMAGES[game40Idx];
+            game40SlideImg.src = file;
+            game40FileLabel.textContent = file;
+            game40SlideBadge.textContent = `${game40Idx + 1} / ${GAME40_IMAGES.length} • 1s`;
+        }
+
+        function startGame40Gallery() {
+            stopGame40Gallery();
+            renderGame40Frame(0);
+            game40Timer = setInterval(() => {
+                renderGame40Frame(game40Idx + 1);
+            }, 1000);
+        }
+
+        function stopGame40Gallery() {
+            if (game40Timer) {
+                clearInterval(game40Timer);
+                game40Timer = null;
+            }
+            game40YoutubeIframe.src = '';
+            game40YoutubeIframe.classList.add('hidden');
+        }
+
+        function setGame40Mode(mode) {
+            if (mode === 'youtube') {
+                stopGame40Gallery();
+                game40GalleryView.classList.add('hidden');
+                game40YoutubeView.classList.remove('hidden');
+                btnGame40ModeYoutube.className = 'px-2.5 py-1 rounded bg-rose-500 text-zinc-950 font-semibold text-xs cursor-pointer transition';
+                btnGame40ModeGallery.className = 'px-2.5 py-1 rounded bg-zinc-800 hover:bg-zinc-700 border border-zinc-600 text-zinc-200 text-xs font-medium cursor-pointer transition';
+                game40FileLabel.textContent = 'youtube.com/watch?v=E5iwx1-ZKgA&t=0s';
+            } else {
+                game40YoutubeView.classList.add('hidden');
+                game40GalleryView.classList.remove('hidden');
+                btnGame40ModeGallery.className = 'px-2.5 py-1 rounded bg-rose-500 text-zinc-950 font-semibold text-xs cursor-pointer transition';
+                btnGame40ModeYoutube.className = 'px-2.5 py-1 rounded bg-zinc-800 hover:bg-zinc-700 border border-zinc-600 text-zinc-200 text-xs font-medium cursor-pointer transition';
+                startGame40Gallery();
+            }
+        }
+
+        function initGame40Milestone() {
+            setGame40Mode('gallery');
+        }
+
+        btnGame40ModeGallery.addEventListener('click', () => setGame40Mode('gallery'));
+        btnGame40ModeYoutube.addEventListener('click', () => setGame40Mode('youtube'));
+        document.getElementById('btnLoadGame40Embed').addEventListener('click', () => {
+            game40YoutubeIframe.src = GAME40_YT_EMBED_URL;
+            game40YoutubeIframe.classList.remove('hidden');
+        });
+
+        /**
+         * ============================================================================
+         * 5C. REPRODUCTOR DEL HITO MUP ("mup_se_come_Angel.mp4")
+         * ============================================================================
+         */
+        const videoMupPlayer = document.getElementById('videoMupPlayer');
+
+        function initMupMilestone() {
+            videoMupPlayer.currentTime = 0;
+            playVideoWithAudioDefault(videoMupPlayer);
+        }
+
+        function pauseVideoMup() {
+            videoMupPlayer.pause();
+        }
+
+        document.getElementById('btnToggleMuteMup').addEventListener('click', () => {
+            videoMupPlayer.muted = !videoMupPlayer.muted;
+        });
+
+        /**
+         * ============================================================================
+         * 6. REPRODUCTOR + CAPTURA MAC DEL HITO 1998 ("Bloobs 3D")
+         * ============================================================================
+         */
+        const video1998Player = document.getElementById('video1998Player');
+        const snood1998Img = document.getElementById('snood1998Img');
+        const snood1998FileName = document.getElementById('snood1998FileName');
+        const inputSnood1998 = document.getElementById('inputSnood1998');
+
+        function initBloobs1998Milestone() {
+            video1998Player.currentTime = 0;
+            playVideoWithAudioDefault(video1998Player);
+        }
+
+        function pauseVideo1998() {
+            video1998Player.pause();
+        }
+
+        document.getElementById('btnToggleMute1998').addEventListener('click', () => {
+            video1998Player.muted = !video1998Player.muted;
+        });
+
+        inputSnood1998.addEventListener('change', (e) => {
+            if (e.target.files && e.target.files[0]) {
+                const file = e.target.files[0];
+                snood1998Img.src = URL.createObjectURL(file);
+                snood1998FileName.textContent = file.name;
+            }
+        });
+
+        /**
+         * ============================================================================
+         * 7. GALERÍA CARRUSEL DEL HITO 2004 ("Porting to Java, J2ME")
+         * ============================================================================
+         */
+        const J2ME_SLIDES = [
+            {
+                caption: '1. Versiones móviles J2ME: DefaultColorPhone, PDA y Nokia S60',
+                images: [
+                    { src: './captura1.png', alt: '3D Bloobs - DefaultColorPhone J2ME' },
+                    { src: './captura2.png', alt: '3D Bloobs - Versión PDA Pocket PC' },
+                    { src: './captura3.png', alt: 'Bloobs 176 - Nokia Prototype S60' }
+                ]
+            },
+            {
+                caption: '2. Web oficial www.bloobs.com — Tablas de récords y descargas JAD/JAR',
+                images: [
+                    { src: './captura4.png', alt: 'Web www.bloobs.com y versiones J2ME' }
+                ]
+            },
+            {
+                caption: '3. Desarrollo en Eclipse SDK + J2ME Wireless Toolkit',
+                images: [
+                    { src: './captura5.png', alt: 'Código fuente en Eclipse SDK y emulador' }
+                ]
+            }
+        ];
+
+        const j2meSlideStage = document.getElementById('j2meSlideStage');
+        const j2meSlideCaption = document.getElementById('j2meSlideCaption');
+        const j2meSlideCounter = document.getElementById('j2meSlideCounter');
+        const j2meDots = document.getElementById('j2meDots');
+        const btnJ2mePlayPause = document.getElementById('btnJ2mePlayPause');
+
+        let j2meSlideIdx = 0;
+        let j2meTimer = null;
+        let j2mePlaying = true;
+
+        function renderJ2meSlide(idx) {
+            j2meSlideIdx = (idx + J2ME_SLIDES.length) % J2ME_SLIDES.length;
+            const slide = J2ME_SLIDES[j2meSlideIdx];
+
+            j2meSlideCaption.textContent = slide.caption;
+            j2meSlideCounter.textContent = `${j2meSlideIdx + 1} / ${J2ME_SLIDES.length}`;
+
+            j2meSlideStage.innerHTML = '';
+            const isMulti = slide.images.length > 1;
+            slide.images.forEach((imgInfo) => {
+                const img = document.createElement('img');
+                img.src = imgInfo.src;
+                img.alt = imgInfo.alt;
+                img.className = isMulti
+                    ? 'max-h-[250px] sm:max-h-[300px] w-auto max-w-[31%] object-contain rounded border border-zinc-700 shadow'
+                    : 'max-h-[260px] sm:max-h-[310px] w-auto max-w-full object-contain rounded border border-zinc-700 shadow';
+                img.onerror = function () {
+                    this.onerror = null;
+                    this.src = `https://placehold.co/260x300/18181b/fbbf24?text=${encodeURIComponent(imgInfo.src)}`;
+                };
+                j2meSlideStage.appendChild(img);
+            });
+
+            j2meDots.innerHTML = '';
+            J2ME_SLIDES.forEach((_, i) => {
+                const dot = document.createElement('button');
+                dot.type = 'button';
+                dot.className = i === j2meSlideIdx
+                    ? 'w-2.5 h-2.5 rounded-full bg-amber-400 cursor-pointer transition'
+                    : 'w-2 h-2 rounded-full bg-zinc-600 hover:bg-zinc-400 cursor-pointer transition';
+                dot.addEventListener('click', () => {
+                    renderJ2meSlide(i);
+                    if (j2mePlaying) startJ2meTimer();
+                });
+                j2meDots.appendChild(dot);
+            });
+        }
+
+        function startJ2meTimer() {
+            stopJ2meCarousel();
+            j2meTimer = setInterval(() => {
+                renderJ2meSlide(j2meSlideIdx + 1);
+            }, 2500);
+        }
+
+        function stopJ2meCarousel() {
+            if (j2meTimer) {
+                clearInterval(j2meTimer);
+                j2meTimer = null;
+            }
+        }
+
+        function initJ2me2004Milestone() {
+            j2mePlaying = true;
+            btnJ2mePlayPause.textContent = '⏸ Pausar';
+            renderJ2meSlide(0);
+            startJ2meTimer();
+        }
+
+        document.getElementById('btnJ2mePrev').addEventListener('click', () => {
+            renderJ2meSlide(j2meSlideIdx - 1);
+            if (j2mePlaying) startJ2meTimer();
+        });
+
+        document.getElementById('btnJ2meNext').addEventListener('click', () => {
+            renderJ2meSlide(j2meSlideIdx + 1);
+            if (j2mePlaying) startJ2meTimer();
+        });
+
+        btnJ2mePlayPause.addEventListener('click', () => {
+            j2mePlaying = !j2mePlaying;
+            btnJ2mePlayPause.textContent = j2mePlaying ? '⏸ Pausar' : '▶ Reanudar';
+            if (j2mePlaying) {
+                startJ2meTimer();
+            } else {
+                stopJ2meCarousel();
+            }
+        });
+
+        /**
+         * ============================================================================
+         * 8. CONTROLES DE TECLADO GLOBALES Y ARRANQUE
+         * ============================================================================
+         */
+        window.addEventListener('keydown', (e) => {
+            if (!basicModal.classList.contains('hidden')) {
+                if (e.key === 'Escape') closeBasicModal();
+                return;
+            }
+
+            const key = e.key.toUpperCase();
+
+            // Si estamos corriendo o esperando en el Runner principal
+            if (runnerState === 'WAITING' || runnerState === 'RUNNING') {
+                if (key === ' ' || key === 'ARROWUP' || key === 'W') {
+                    e.preventDefault();
+                    triggerJumpOrStart();
+                }
+                return;
+            }
+
+            // Si estamos en el simulador ZX81 (1981)
+            if (runnerState === 'MILESTONE_PAUSED' && MILESTONE_YEARS[currentMilestoneIdx] === 1981) {
+                if (key === 'ARROWLEFT' || key === '5' || key === 'O' || key === 'A') {
+                    e.preventDefault();
+                    zxPressVisual(btnZxLeft);
+                    zxMoveSkier(-1);
+                } else if (key === 'ARROWRIGHT' || key === '8' || key === 'P' || key === 'D') {
+                    e.preventDefault();
+                    zxPressVisual(btnZxRight);
+                    zxMoveSkier(1);
+                } else if (key === 'ENTER' || key === 'R') {
+                    e.preventDefault();
+                    zxPressVisual(btnZxRun);
+                    zxStartGame();
+                }
+                return;
+            }
+
+            // Si estamos en el simulador ZX Spectrum Snoppy (1985)
+            if (runnerState === 'MILESTONE_PAUSED' && MILESTONE_YEARS[currentMilestoneIdx] === 1985) {
+                if (key === 'ARROWUP' || key === 'Q') {
+                    e.preventDefault();
+                    snoopy.moveUp = true;
+                } else if (key === 'ARROWDOWN' || key === 'A') {
+                    e.preventDefault();
+                    snoopy.moveDown = true;
+                } else if (key === ' ') {
+                    e.preventDefault();
+                    specFireCloud();
+                }
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            const key = e.key.toUpperCase();
+            if (key === 'ARROWUP' || key === 'Q') snoopy.moveUp = false;
+            if (key === 'ARROWDOWN' || key === 'A') snoopy.moveDown = false;
+        });
+
+        window.onload = function () {
+            updateTimelineHud();
+            requestAnimationFrame(runnerLoop);
+            requestAnimationFrame(zxMainLoop);
+            requestAnimationFrame(specMainLoop);
+        };
+    </script>
+</body>
+</html>
