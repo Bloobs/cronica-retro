@@ -108,9 +108,9 @@
             animation: slideUpFade 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
         }
 
-        /* Panel inferior adaptable restando el espacio vertical del corredor superior */
+        /* Panel inferior adaptable: ocupa toda la ventana cuando el corredor superior se oculta */
         #milestonePanel {
-            --runner-top-offset: 250px;
+            --runner-top-offset: 24px;
             display: flex;
             flex-direction: column;
             min-height: calc(100dvh - var(--runner-top-offset));
@@ -163,8 +163,8 @@
             display: block;
             width: 100%;
             height: 100%;
-            max-width: min(100%, calc((100dvh - var(--runner-top-offset) - 275px) * 4 / 3));
-            max-height: min(100%, calc(100dvh - var(--runner-top-offset) - 275px));
+            max-width: min(100%, calc((100dvh - var(--runner-top-offset) - 235px) * 4 / 3));
+            max-height: min(100%, calc(100dvh - var(--runner-top-offset) - 235px));
             aspect-ratio: 4 / 3;
             object-fit: contain;
             image-rendering: pixelated;
@@ -176,20 +176,20 @@
             min-height: 0;
             width: 100%;
             height: 100%;
-            max-width: min(100%, calc((100dvh - var(--runner-top-offset) - 260px) * 16 / 9));
-            max-height: min(100%, calc(100dvh - var(--runner-top-offset) - 260px));
+            max-width: min(100%, calc((100dvh - var(--runner-top-offset) - 210px) * 16 / 9));
+            max-height: min(100%, calc(100dvh - var(--runner-top-offset) - 210px));
             aspect-ratio: 16 / 9;
             margin: 0 auto;
         }
     </style>
 </head>
-<body class="min-h-screen flex flex-col items-center py-6 px-4 sm:px-6">
+<body class="min-h-screen flex flex-col items-center py-3 sm:py-4 px-4 sm:px-6">
 
     <!-- Contenedor Principal estilo página "Sin conexión" de Chrome -->
     <main class="w-full flex flex-col items-center">
 
-        <!-- Escenario del Runner Pixel Art (mantiene su ancho compacto original) -->
-        <section class="w-full max-w-3xl relative mb-4">
+        <!-- Escenario del Runner Pixel Art (se oculta al abrir una etapa y vuelve al pulsar Seguir Corriendo) -->
+        <section id="runnerSection" class="w-full max-w-3xl relative mb-4">
             <div class="flex flex-wrap items-center justify-between gap-2 mb-2 text-xs text-[#5f6368]">
                 <div class="flex items-center gap-2">
                     <span class="inline-block w-2 h-2 rounded-full bg-[#535353]"></span>
@@ -395,7 +395,7 @@
                             <video id="video1987Player"
                                 class="w-full h-full object-contain"
                                 src="./Saludo_1987.mp4"
-                                autoplay
+                                preload="none"
                                 playsinline
                                 controls>
                             </video>
@@ -491,7 +491,7 @@
                             <video id="video1995Player"
                                 class="w-full h-full object-contain"
                                 src="./Intro_BitaBit.mp4"
-                                autoplay
+                                preload="none"
                                 playsinline
                                 controls>
                             </video>
@@ -555,25 +555,31 @@
                             </div>
 
                             <div id="game40YoutubeView" class="relative bg-black rounded-xl overflow-hidden aspect-video flex flex-col items-center justify-center p-4 text-center border border-zinc-800 hidden">
-                                <div class="pixel-font text-xs text-rose-400 mb-2">YOUTUBE • GAME40 (1995)</div>
-                                <p class="text-xs text-zinc-300 max-w-sm mb-3 leading-relaxed">
-                                    Reproduce el clip en YouTube desde el inicio (0:00) o ábrelo en una pestaña nueva si el reproductor embebido está restringido:
-                                </p>
-                                <div class="flex flex-wrap items-center justify-center gap-2">
-                                    <button id="btnLoadGame40Embed" type="button"
-                                        class="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 border border-zinc-600 text-white text-xs font-medium cursor-pointer transition">
-                                        CARGAR AQUÍ
-                                    </button>
-                                    <a href="https://www.youtube.com/watch?v=E5iwx1-ZKgA&t=0s"
-                                       target="_blank"
-                                       rel="noopener noreferrer"
-                                       class="px-3.5 py-1.5 rounded-lg bg-rose-500 hover:bg-rose-400 text-zinc-950 font-semibold text-xs flex items-center gap-1 transition">
-                                        <span>VER EN YOUTUBE</span>
-                                        <span>↗</span>
-                                    </a>
+                                <img src="./thumb1.png"
+                                     alt="Portada Game40 1995"
+                                     class="absolute inset-0 w-full h-full object-cover opacity-45 pointer-events-none"
+                                     onerror="this.style.display='none';">
+                                <div class="relative z-10 flex flex-col items-center justify-center">
+                                    <div class="pixel-font text-xs text-rose-400 mb-2">YOUTUBE • GAME40 (1995)</div>
+                                    <p class="text-xs text-zinc-200 max-w-sm mb-3 leading-relaxed">
+                                        Reproduce el clip en YouTube desde el inicio (0:00) o ábrelo en una pestaña nueva si el reproductor embebido está restringido:
+                                    </p>
+                                    <div class="flex flex-wrap items-center justify-center gap-2">
+                                        <button id="btnLoadGame40Embed" type="button"
+                                            class="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 border border-zinc-600 text-white text-xs font-medium cursor-pointer transition">
+                                            CARGAR AQUÍ
+                                        </button>
+                                        <a href="https://www.youtube.com/watch?v=E5iwx1-ZKgA&t=0s"
+                                           target="_blank"
+                                           rel="noopener noreferrer"
+                                           class="px-3.5 py-1.5 rounded-lg bg-rose-500 hover:bg-rose-400 text-zinc-950 font-semibold text-xs flex items-center gap-1 transition">
+                                            <span>VER EN YOUTUBE</span>
+                                            <span>↗</span>
+                                        </a>
+                                    </div>
                                 </div>
                                 <iframe id="game40YoutubeIframe"
-                                    class="w-full h-full hidden"
+                                    class="relative z-20 w-full h-full hidden"
                                     src=""
                                     title="Game40 YouTube"
                                     allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
@@ -629,7 +635,7 @@
                             <video id="videoMupPlayer"
                                 class="w-full h-full object-contain"
                                 src="./mup_se_come_Angel.mp4"
-                                autoplay
+                                preload="none"
                                 playsinline
                                 controls>
                             </video>
@@ -675,8 +681,8 @@
                                 <video id="video1998Player"
                                     class="w-full h-full object-contain"
                                     src="./bloobs3d.mp4"
+                                    preload="none"
                                     loop
-                                    autoplay
                                     playsinline
                                     controls>
                                 </video>
@@ -712,9 +718,9 @@
             </div>
 
             <!-- 2004: Porting to Java, J2ME -->
-            <div id="content2004" class="bg-zinc-950 border-x border-b border-zinc-300 rounded-b-xl p-4 sm:p-6 text-zinc-200 hidden">
-                <div class="w-full">
-                    <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div id="content2004" class="bg-zinc-950 border-x border-b border-zinc-300 rounded-b-xl p-3 sm:p-4 text-zinc-200 hidden">
+                <div class="w-full h-full flex flex-col justify-between gap-2.5">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
                         <div class="flex items-center gap-2">
                             <span class="inline-block w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse"></span>
                             <h3 class="pixel-font text-xs sm:text-sm text-white tracking-tight">
@@ -730,9 +736,9 @@
                         </div>
                     </div>
 
-                    <div class="crt-casing w-full p-2.5 sm:p-3.5 rounded-2xl">
-                        <div class="relative bg-zinc-900 rounded-xl overflow-hidden min-h-[320px] sm:min-h-[480px] p-3 flex items-center justify-center border border-zinc-800">
-                            <div id="j2meSlideStage" class="w-full flex flex-wrap sm:flex-nowrap items-center justify-center gap-3"></div>
+                    <div class="crt-casing w-full p-2.5 sm:p-3 rounded-2xl flex-1 min-h-0 flex flex-col justify-between">
+                        <div class="relative bg-zinc-900 rounded-xl overflow-hidden flex-1 min-h-[160px] max-h-[calc(100dvh-var(--runner-top-offset)-245px)] p-2.5 flex items-center justify-center border border-zinc-800">
+                            <div id="j2meSlideStage" class="w-full h-full flex flex-wrap sm:flex-nowrap items-center justify-center gap-3"></div>
 
                             <button id="btnJ2mePrev" type="button"
                                 class="absolute left-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/75 hover:bg-black text-white border border-zinc-600 flex items-center justify-center text-xs cursor-pointer transition z-10"
@@ -761,9 +767,9 @@
                         </div>
                     </div>
 
-                    <div class="mt-3.5 bg-zinc-900/90 border border-zinc-700 rounded-xl p-3 sm:p-3.5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-                        <div class="text-xs text-zinc-300 leading-relaxed">
-                            <div class="font-semibold text-white mb-0.5">📄 Proyecto Final de Carrera (UOC)</div>
+                    <div class="bg-zinc-900/90 border border-zinc-700 rounded-xl px-3.5 py-2.5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5 shrink-0">
+                        <div class="text-xs text-zinc-300 leading-snug">
+                            <div class="font-semibold text-white">📄 Proyecto Final de Carrera (UOC)</div>
                             <div class="text-zinc-400">Memoria completa donde se detalla el diseño y desarrollo de Bloobs para Java J2ME.</div>
                         </div>
                         <a href="https://openaccess.uoc.edu/items/2e32e304-7489-4318-9b33-7b89f026dbff/full"
@@ -818,9 +824,13 @@
 
                     <div class="crt-casing w-full p-2.5 sm:p-3.5 rounded-2xl">
                         <div class="relative bg-black rounded-xl overflow-hidden aspect-video flex flex-col items-center justify-center p-4 text-center border border-zinc-800">
-                            <div id="bonusYoutubePrompt" class="flex flex-col items-center justify-center">
+                            <img src="./thumb2.png"
+                                 alt="Portada Bonus Track RetroGaming"
+                                 class="absolute inset-0 w-full h-full object-cover opacity-45 pointer-events-none"
+                                 onerror="this.style.display='none';">
+                            <div id="bonusYoutubePrompt" class="relative z-10 flex flex-col items-center justify-center">
                                 <div class="pixel-font text-xs text-amber-400 mb-2">YOUTUBE • RETROGAMES</div>
-                                <p class="text-xs text-zinc-300 max-w-sm mb-3 leading-relaxed">
+                                <p class="text-xs text-zinc-200 max-w-sm mb-3 leading-relaxed">
                                     Pulsa el botón para abrir el vídeo en YouTube desde el segundo 0:00:
                                 </p>
                                 <div class="flex flex-wrap items-center justify-center gap-2">
@@ -1078,6 +1088,7 @@
 
         const hudMilestoneCount = document.getElementById('hudMilestoneCount');
         const timelinePills = document.getElementById('timelinePills');
+        const runnerSection = document.getElementById('runnerSection');
         const offlineMessageSection = document.getElementById('offlineMessageSection');
         const milestonePanel = document.getElementById('milestonePanel');
         const milestoneYearBadge = document.getElementById('milestoneYearBadge');
@@ -1098,8 +1109,12 @@
         const contentBonus = document.getElementById('contentBonus');
 
         function updateRunnerTopOffset() {
-            const runnerSection = document.querySelector('main > section:first-child');
-            if (!runnerSection || !milestonePanel) return;
+            if (!milestonePanel) return;
+            const isRunnerHidden = !runnerSection || runnerSection.classList.contains('hidden');
+            if (isRunnerHidden) {
+                milestonePanel.style.setProperty('--runner-top-offset', '32px');
+                return;
+            }
             const topHudBar = runnerSection.querySelector('div.flex');
             const runnerRect = runnerSection.getBoundingClientRect();
             const hudRect = topHudBar ? topHudBar.getBoundingClientRect() : { height: 0 };
@@ -1220,6 +1235,7 @@
             milestoneTitle.textContent = BONUS_MILESTONE.title;
             milestoneSubtitle.textContent = BONUS_MILESTONE.subtitle;
 
+            if (runnerSection) runnerSection.classList.add('hidden');
             offlineMessageSection.classList.add('hidden');
             completedBanner.classList.add('hidden');
             milestonePanel.classList.remove('hidden');
@@ -1267,6 +1283,7 @@
             milestoneTitle.textContent = m.title;
             milestoneSubtitle.textContent = m.subtitle;
 
+            if (runnerSection) runnerSection.classList.add('hidden');
             offlineMessageSection.classList.add('hidden');
             completedBanner.classList.add('hidden');
             milestonePanel.classList.remove('hidden');
@@ -1290,6 +1307,7 @@
             stopAllMilestoneMedia();
             hideAllMilestoneBodies();
             milestonePanel.classList.add('hidden');
+            if (runnerSection) runnerSection.classList.remove('hidden');
             yearObstacle = null;
 
             if (bonusModeActive) {
@@ -1569,6 +1587,7 @@
             stopAllMilestoneMedia();
             hideAllMilestoneBodies();
             milestonePanel.classList.add('hidden');
+            if (runnerSection) runnerSection.classList.remove('hidden');
             completedBanner.classList.add('hidden');
             offlineMessageSection.classList.remove('hidden');
 
@@ -1593,6 +1612,7 @@
             stopAllMilestoneMedia();
             hideAllMilestoneBodies();
             milestonePanel.classList.add('hidden');
+            if (runnerSection) runnerSection.classList.remove('hidden');
             completedBanner.classList.add('hidden');
             offlineMessageSection.classList.remove('hidden');
 
@@ -2362,8 +2382,8 @@
                 img.src = imgInfo.src;
                 img.alt = imgInfo.alt;
                 img.className = isMulti
-                    ? 'max-h-[250px] sm:max-h-[300px] w-auto max-w-[31%] object-contain rounded border border-zinc-700 shadow'
-                    : 'max-h-[260px] sm:max-h-[310px] w-auto max-w-full object-contain rounded border border-zinc-700 shadow';
+                    ? 'max-h-full w-auto max-w-[31%] object-contain rounded border border-zinc-700 shadow'
+                    : 'max-h-full w-auto max-w-full object-contain rounded border border-zinc-700 shadow';
                 img.onerror = function () {
                     this.onerror = null;
                     this.src = `https://placehold.co/260x300/18181b/fbbf24?text=${encodeURIComponent(imgInfo.src)}`;
@@ -2440,6 +2460,7 @@
         window.addEventListener('resize', updateRunnerTopOffset);
 
         window.onload = function () {
+            stopAllMilestoneMedia();
             updateRunnerTopOffset();
             updateTimelineHud();
             requestAnimationFrame(runnerLoop);
